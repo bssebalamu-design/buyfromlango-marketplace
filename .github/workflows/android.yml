@@ -56,11 +56,11 @@ jobs:
         env:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEYSTORE_FILE: upload-keystore.jks
         run: |
-          if [[ -z "$KEY_ALIAS" || -z "$KEY_PASSWORD" || -z "$KEY_STORE_PASSWORD" ]]; then
-            echo "::error::Set the GitHub secrets KEY_ALIAS, KEY_PASSWORD, and KEY_STORE_PASSWORD"
+          if [[ -z "$KEY_ALIAS" || -z "$KEY_PASSWORD" || -z "$KEYSTORE_PASSWORD" ]]; then
+            echo "::error::Set the GitHub secrets KEY_ALIAS, KEY_PASSWORD, and KEYSTORE_PASSWORD"
             exit 1
           fi
           flutter pub get
