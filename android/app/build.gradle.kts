@@ -1,4 +1,5 @@
 import java.util.Properties
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("com.android.application")
@@ -24,7 +25,6 @@ val hasReleaseSigning = signingValues.values.all { !it.isNullOrBlank() } &&
     releaseKeystore?.isFile == true
 
 android {
-    // CHANGED: Updated to your new package name
     namespace = "com.fasbec.buyfromlango"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
@@ -34,15 +34,15 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
 
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_11.toString()
+    // This is the new way to set Kotlin options in AGP 9.0+
+    kotlin {
+        compilerOptions {
+            jvmTarget.set(JvmTarget.JVM_11)
+        }
     }
 
     defaultConfig {
-        // CHANGED: Updated to your new package name
         applicationId = "com.fasbec.buyfromlango"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

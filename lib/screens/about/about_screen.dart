@@ -20,7 +20,7 @@ class AboutScreen extends StatelessWidget {
     _SponsorInfo(
       name: 'United Nations',
       description: 'The United Nations emblem.',
-      assetPath: 'assets/partners/undp.png',
+      assetPath: 'assets/partners/un_logo.png',
     ),
     _SponsorInfo(
       name: 'European Union',
@@ -32,7 +32,7 @@ class AboutScreen extends StatelessWidget {
       name: 'United Nations Development Programme (UNDP)',
       description:
           'The United Nations Development Programme supports sustainable development and inclusive livelihoods.',
-      assetPath: 'assets/partners/undp-wordmark.jpg',
+      assetPath: 'assets/partners/undp.jpg',
     ),
     _SponsorInfo(
       name: 'Sustainable Development Goals (SDGs)',
@@ -113,7 +113,7 @@ class AboutScreen extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
                                 Image.asset(
-                                  'assets/branding/fasbec.png',
+                                  'assets/partners/fasbec.png',
                                   height: 40,
                                   width: 40,
                                   fit: BoxFit.contain,
