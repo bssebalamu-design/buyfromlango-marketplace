@@ -32,7 +32,7 @@ class AboutScreen extends StatelessWidget {
       name: 'United Nations Development Programme (UNDP)',
       description:
           'The United Nations Development Programme supports sustainable development and inclusive livelihoods.',
-      assetPath: 'assets/partners/undp.jpg',
+      assetPath: 'assets/partners/undp.png',
     ),
     _SponsorInfo(
       name: 'Sustainable Development Goals (SDGs)',
@@ -112,11 +112,14 @@ class AboutScreen extends StatelessWidget {
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
-                                Image.asset(
-                                  'assets/partners/fasbec.png',
-                                  height: 40,
-                                  width: 40,
-                                  fit: BoxFit.contain,
+                                // REMOVED fixed height/width. 
+                                // Using a SizedBox with a generous width to allow the logo to scale properly.
+                                SizedBox(
+                                  width: 60, // Adjust this value if you want the logo bigger/smaller
+                                  child: Image.asset(
+                                    'assets/partners/fasbec.png',
+                                    fit: BoxFit.contain,
+                                  ),
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(

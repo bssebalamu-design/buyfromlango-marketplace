@@ -2,13 +2,12 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        // Added to fix the JCenter issue for older packages like flutter_screen_recording
+        maven(url = "https://repo1.maven.org/maven2")
     }
 }
 
-val newBuildDir: Directory =
-    rootProject.layout.buildDirectory
-        .dir("../../build")
-        .get()
+val newBuildDir: Directory = rootProject.layout.buildDirectory.dir("../../build").get()
 rootProject.layout.buildDirectory.value(newBuildDir)
 
 subprojects {
