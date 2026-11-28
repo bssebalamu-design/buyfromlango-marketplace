@@ -52,6 +52,17 @@ jobs:
           destination.write_bytes(keystore)
           PY
 
+      - name: Create key.properties
+        env:
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          echo "storePassword=$KEYSTORE_PASSWORD" > android/key.properties
+          echo "keyPassword=$KEY_PASSWORD" >> android/key.properties
+          echo "keyAlias=$KEY_ALIAS" >> android/key.properties
+          echo "storeFile=upload-keystore.jks" >> android/key.properties
+
       - name: Build signed APK and app bundle
         env:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
@@ -63,6 +74,7 @@ jobs:
             echo "::error::Set the GitHub secrets KEY_ALIAS, KEY_PASSWORD, and KEYSTORE_PASSWORD"
             exit 1
           fi
+          flutter clean
           flutter pub get
           flutter build apk --release
           flutter build appbundle --release
