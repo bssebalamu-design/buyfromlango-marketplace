@@ -1,0 +1,16 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Clean and build Flutter Web",
+			"type": "shell",
+			"command": "flutter clean && flutter pub get && flutter build web"
+		},
+		{
+			"label": "Format and Analyze Bulk and Timeout",
+			"type": "shell",
+			"command": "dart format lib/main.dart lib/providers/auth_provider.dart lib/screens/bulk_demands_screen.dart lib/screens/profile/profile_screen.dart lib/screens/market/market_screen.dart && flutter analyze",
+			"isBackground": false
+		}
+	]
+}
