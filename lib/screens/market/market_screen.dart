@@ -90,6 +90,22 @@ class _MarketScreenState extends State<MarketScreen> {
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
+                            // ── NEW REFRESH BUTTON ──
+                            IconButton(
+                              tooltip: 'Refresh marketplace',
+                              onPressed: () async {
+                                await marketProvider.fetchProducts();
+                                if (context.mounted) {
+                                  await context
+                                      .read<AppSettingsProvider>()
+                                      .loadSettings();
+                                }
+                              },
+                              icon: const Icon(
+                                Icons.refresh,
+                                color: AppColors.primaryGreen,
+                              ),
+                            ),
                             IconButton(
                               tooltip: 'Share marketplace screenshot',
                               onPressed: _captureAndShareScreenshot,
@@ -537,6 +553,14 @@ class _MarketScreenState extends State<MarketScreen> {
                                         color: AppColors.textPrimary,
                                         fontSize: 16,
                                         fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      'Pull down to refresh',
+                                      style: GoogleFonts.inter(
+                                        color: AppColors.textSecondary,
+                                        fontSize: 12,
                                       ),
                                     ),
                                     if (marketProvider.hasActiveFilters ||

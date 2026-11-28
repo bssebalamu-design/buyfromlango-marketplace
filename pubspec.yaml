@@ -53,7 +53,9 @@ dependencies:
   
   # Screen capture packages
   screenshot: ^3.0.0
-  flutter_screen_recording: ^2.0.8
+  # Replaced flutter_screen_recording with the Gradle 9 compatible fork
+  # Downgraded to 1.0.1 to match your Dart SDK ^3.9.2 constraint
+  moinsen_screen_recording: ^1.0.1
 
 dev_dependencies:
   flutter_test:
