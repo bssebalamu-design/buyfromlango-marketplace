@@ -30,6 +30,7 @@ class AppSettingsProvider extends ChangeNotifier {
   bool _isLoading = true;
   String? _errorMessage;
   String? _supportPhone;
+  String? _supportEmail; // <-- ADDED
   String? _appWebsiteUrl;
   String? _smsGatewayNumber;
   String? _smsRegistrationCommand;
@@ -50,6 +51,7 @@ class AppSettingsProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
   String? get supportPhone => _supportPhone;
+  String? get supportEmail => _supportEmail; // <-- ADDED
   String? get appWebsiteUrl => _appWebsiteUrl;
   String? get smsGatewayNumber => _smsGatewayNumber;
   String? get smsRegistrationCommand => _smsRegistrationCommand;
@@ -82,6 +84,7 @@ class AppSettingsProvider extends ChangeNotifier {
             row['key'].toString(): row['value'].toString().trim(),
       };
       _supportPhone = _validatedPhone(values['support_phone']);
+      _supportEmail = _validatedEmail(values['support_email']); // <-- ADDED
       _appWebsiteUrl = _validatedWebsiteUrl(values['app_website_url']);
       _smsGatewayNumber = _validatedPhone(values['sms_gateway_number']);
       _smsRegistrationCommand = _validatedCommand(
@@ -116,6 +119,7 @@ class AppSettingsProvider extends ChangeNotifier {
     } catch (error) {
       debugPrint('Could not load public app settings: $error');
       _supportPhone = null;
+      _supportEmail = null; // <-- ADDED
       _smsGatewayNumber = null;
       _smsRegistrationCommand = null;
       _smsMarketplaceCommand = null;
@@ -147,6 +151,14 @@ class AppSettingsProvider extends ChangeNotifier {
 
   String? _validatedPhone(String? value) {
     if (value == null || !RegExp(r'^\+?[0-9\s().-]+$').hasMatch(value)) {
+      return null;
+    }
+    return value;
+  }
+
+  // <-- ADDED EMAIL VALIDATOR -->
+  String? _validatedEmail(String? value) {
+    if (value == null || !RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(value)) {
       return null;
     }
     return value;
@@ -193,6 +205,7 @@ class AppSettingsProvider extends ChangeNotifier {
       'sms_product_details_command':
           values['sms_product_details_command'] ?? '',
       'app_website_url': values['app_website_url'] ?? '',
+      'support_email': values['support_email'] ?? '', // <-- ADDED
     };
 
     final List<int> sortedOrders = entries.keys.toList()..sort();

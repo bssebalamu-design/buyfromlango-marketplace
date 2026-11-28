@@ -12,8 +12,7 @@ class AboutScreen extends StatelessWidget {
 
   static const List<_SponsorInfo> _sponsors = <_SponsorInfo>[
     _SponsorInfo(
-      name:
-          'SPOTLIGHT INITIATIVE JOINT PROGRAMME OF THE GENDER FOR DEVELOPMENT - UGANDA.',
+      name: 'Spotlight Initiative',
       description:
           'A global initiative to eliminate violence against women and girls.',
       assetPath: 'assets/partners/spotlight-initiative.png',
@@ -108,14 +107,32 @@ class AboutScreen extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(height: 8),
-                            Text(
-                              'FAMILY STRENGTH FOR A BETTER CHILD',
-                              style: GoogleFonts.poppins(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.textPrimary,
-                              ),
+                            
+                            // --- FASBEC LOGO + TEXT ROW START ---
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Image.asset(
+                                  'assets/branding/fasbec.png',
+                                  height: 40,
+                                  width: 40,
+                                  fit: BoxFit.contain,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    'FAMILY STRENGTH FOR A BETTER CHILD',
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
+                            // --- FASBEC LOGO + TEXT ROW END ---
+
                             const SizedBox(height: 8),
                             Text.rich(
                               TextSpan(

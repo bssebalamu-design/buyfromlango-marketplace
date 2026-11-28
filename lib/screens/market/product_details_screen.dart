@@ -1,8 +1,14 @@
+import 'dart:io';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_screen_recording/flutter_screen_recording.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
+import 'package:screenshot/screenshot.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:timeago/timeago.dart' as timeago;
 import 'package:url_launcher/url_launcher.dart';
 
@@ -14,6 +20,7 @@ import '../../services/remote_chat_repository.dart';
 import '../../utils/constants.dart';
 import '../../widgets/glass_container.dart';
 import '../../widgets/product_card.dart';
+import '../../widgets/scroll_edge_buttons.dart';
 import '../../widgets/sms_fallback_button.dart';
 import '../chats/chat_detail_screen.dart';
 import '../post/post_screen.dart';
@@ -28,6 +35,10 @@ class ProductDetailsScreen extends StatefulWidget {
 }
 
 class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
+  final ScreenshotController _screenshotController = ScreenshotController();
+  final ScrollController _scrollController = ScrollController();
+  bool _isRecordingVideo = false;
+
   @override
   void initState() {
     super.initState();
@@ -35,6 +46,12 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
       if (!mounted) return;
       await context.read<MarketProvider>().markViewed(widget.product.id);
     });
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
   }
 
   ProductModel get product => widget.product;
@@ -75,500 +92,678 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: DecoratedBox(
-        decoration: const BoxDecoration(gradient: AppColors.backgroundGradient),
-        child: Stack(
-          children: [
-            CustomScrollView(
-              slivers: [
-                SliverToBoxAdapter(
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      SizedBox(
-                        height: 360,
-                        width: double.infinity,
-                        child: _buildHeaderImage(),
-                      ),
-                      Positioned(
-                        top: MediaQuery.of(context).padding.top + 12,
-                        left: 16,
-                        right: 16,
-                        child: Row(
-                          children: [
-                            GlassContainer(
-                              borderRadius: 14,
-                              padding: const EdgeInsets.all(8),
-                              onTap: () => Navigator.of(context).maybePop(),
-                              child: const Icon(
-                                Icons.arrow_back,
-                                color: AppColors.textPrimary,
-                              ),
+      body: Screenshot(
+        controller: _screenshotController,
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: AppColors.backgroundGradient,
+          ),
+          child: Stack(
+            children: [
+              // ── SCROLL BUTTONS wrap the scroll view ──
+              ScrollEdgeButtons(
+                controller: _scrollController,
+                bottomOffset: 120, // clear the bottom Call/Chat bar
+                child: CustomScrollView(
+                  controller: _scrollController,
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          SizedBox(
+                            height: 360,
+                            width: double.infinity,
+                            child: _buildHeaderImage(),
+                          ),
+                          Positioned(
+                            top: MediaQuery.of(context).padding.top + 12,
+                            left: 16,
+                            right: 16,
+                            child: Row(
+                              children: [
+                                GlassContainer(
+                                  borderRadius: 14,
+                                  padding: const EdgeInsets.all(8),
+                                  onTap: () =>
+                                      Navigator.of(context).maybePop(),
+                                  child: const Icon(
+                                    Icons.arrow_back,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                                const Spacer(),
+                                if (isOwner) ...[
+                                  GlassContainer(
+                                    borderRadius: 14,
+                                    padding: const EdgeInsets.all(8),
+                                    onTap: () => _editListing(context),
+                                    child: const Icon(
+                                      Icons.edit_outlined,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                ],
+                                GlassContainer(
+                                  borderRadius: 14,
+                                  padding: const EdgeInsets.all(8),
+                                  onTap: () => market.toggleSaved(product.id),
+                                  child: Icon(
+                                    saved
+                                        ? Icons.bookmark
+                                        : Icons.bookmark_border,
+                                    color: saved
+                                        ? AppColors.primaryGreen
+                                        : AppColors.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                // PHOTO / VIDEO SCREENSHOT BUTTON
+                                GlassContainer(
+                                  borderRadius: 14,
+                                  padding: const EdgeInsets.all(8),
+                                  onTap: _isRecordingVideo
+                                      ? null
+                                      : _showCaptureMenu,
+                                  child: Icon(
+                                    _isRecordingVideo
+                                        ? Icons.stop_circle
+                                        : Icons.camera_alt_outlined,
+                                    color: _isRecordingVideo
+                                        ? Colors.redAccent
+                                        : AppColors.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                GlassContainer(
+                                  borderRadius: 14,
+                                  padding: const EdgeInsets.all(8),
+                                  onTap: () => _shareListing(context),
+                                  child: const Icon(
+                                    Icons.share_outlined,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                              ],
                             ),
-                            const Spacer(),
-                            if (isOwner) ...[
-                              GlassContainer(
-                                borderRadius: 14,
-                                padding: const EdgeInsets.all(8),
-                                onTap: () => _editListing(context),
-                                child: const Icon(
-                                  Icons.edit_outlined,
+                          ),
+                        ],
+                      ),
+                    ),
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                        child: GlassContainer(
+                          borderRadius: 24,
+                          padding: const EdgeInsets.all(20),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  _TagChip(
+                                    label: product.category,
+                                    icon: Icons.category_outlined,
+                                  ),
+                                  if (market.isNewToday(product))
+                                    const _TagChip(
+                                      label: 'Fresh today',
+                                      icon: Icons.new_releases_outlined,
+                                    ),
+                                  if (market.isBudgetDeal(product))
+                                    const _TagChip(
+                                      label: 'Value pick',
+                                      icon: Icons.savings_outlined,
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                product.name,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w700,
                                   color: AppColors.textPrimary,
                                 ),
                               ),
-                              const SizedBox(width: 8),
-                            ],
-                            GlassContainer(
-                              borderRadius: 14,
-                              padding: const EdgeInsets.all(8),
-                              onTap: () => market.toggleSaved(product.id),
-                              child: Icon(
-                                saved ? Icons.bookmark : Icons.bookmark_border,
-                                color: saved
-                                    ? AppColors.primaryGreen
-                                    : AppColors.textPrimary,
+                              const SizedBox(height: 6),
+                              Text(
+                                '${product.priceSource} Price: '
+                                '${product.pricePerKg.toStringAsFixed(0)} UGX',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primaryGreen,
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: 8),
-                            GlassContainer(
-                              borderRadius: 14,
-                              padding: const EdgeInsets.all(8),
-                              onTap: () => _shareListing(context),
-                              child: const Icon(
-                                Icons.share_outlined,
+                              const SizedBox(height: 6),
+                              Row(
+                                children: [
+                                  const Icon(
+                                    Icons.access_time,
+                                    size: 16,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    timeago.format(product.createdAt),
+                                    style: GoogleFonts.inter(
+                                      fontSize: 13,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  Text(
+                                    posterType,
+                                    style: GoogleFonts.inter(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.darkGreen,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              if (avg != null && avg > 0) ...[
+                                const SizedBox(height: 10),
+                                _buildPriceInsight(avg),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 160),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (product.description.trim().isNotEmpty) ...[
+                              Text(
+                                'About this listing',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              GlassContainer(
+                                borderRadius: 20,
+                                padding: const EdgeInsets.all(16),
+                                child: Text(
+                                  product.description.trim(),
+                                  style: GoogleFonts.inter(
+                                    fontSize: 14,
+                                    height: 1.45,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                            ],
+                            if (settings.smsGatewayNumber != null &&
+                                settings.smsProductDetailsCommand !=
+                                    null) ...[
+                              SmsFallbackButton(
+                                gatewayNumber: settings.smsGatewayNumber!,
+                                command:
+                                    '${settings.smsProductDetailsCommand} ${product.name}',
+                              ),
+                              const SizedBox(height: 16),
+                            ],
+                            Text(
+                              'Details',
+                              style: GoogleFonts.poppins(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w600,
                                 color: AppColors.textPrimary,
                               ),
                             ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                    child: GlassContainer(
-                      borderRadius: 24,
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              _TagChip(
-                                label: product.category,
-                                icon: Icons.category_outlined,
+                            const SizedBox(height: 12),
+                            GlassContainer(
+                              borderRadius: 20,
+                              padding: const EdgeInsets.all(16),
+                              child: Column(
+                                children: [
+                                  _DetailRow(
+                                    icon: Icons.category_outlined,
+                                    label: 'Category',
+                                    value: product.category,
+                                  ),
+                                  const SizedBox(height: 14),
+                                  _DetailRow(
+                                    icon: Icons.scale_outlined,
+                                    label: 'Quantity',
+                                    value: quantityText,
+                                  ),
+                                  const SizedBox(height: 14),
+                                  _DetailRow(
+                                    icon: Icons.location_on_outlined,
+                                    label: 'Location',
+                                    value: product.fullLocation,
+                                  ),
+                                  const SizedBox(height: 14),
+                                  _DetailRow(
+                                    icon: Icons.storefront_outlined,
+                                    label: 'Seller',
+                                    value: sellerDisplay,
+                                  ),
+                                  const SizedBox(height: 14),
+                                  _DetailRow(
+                                    icon: Icons.verified_user_outlined,
+                                    label: 'Contact',
+                                    value: product.showSellerNumber &&
+                                            product.farmerPhone
+                                                .trim()
+                                                .isNotEmpty
+                                        ? 'Phone number shared by seller'
+                                        : 'Chat first to arrange details',
+                                  ),
+                                ],
                               ),
-                              if (market.isNewToday(product))
-                                const _TagChip(
-                                  label: 'Fresh today',
-                                  icon: Icons.new_releases_outlined,
-                                ),
-                              if (market.isBudgetDeal(product))
-                                const _TagChip(
-                                  label: 'Value pick',
-                                  icon: Icons.savings_outlined,
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            product.name,
-                            style: GoogleFonts.poppins(
-                              fontSize: 24,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textPrimary,
                             ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            '${product.priceSource} Price: '
-                            '${product.pricePerKg.toStringAsFixed(0)} UGX',
-                            style: GoogleFonts.poppins(
-                              fontSize: 28,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.primaryGreen,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Row(
-                            children: [
-                              const Icon(
-                                Icons.access_time,
-                                size: 16,
-                                color: AppColors.textSecondary,
+                            const SizedBox(height: 12),
+                            
+                            // ── LOCATION CARD (NO MAP) ──
+                            GlassContainer(
+                              borderRadius: 18,
+                              padding: const EdgeInsets.all(14),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.map_outlined,
+                                    color: AppColors.primaryGreen,
+                                    size: 26,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Location & directions',
+                                          style: GoogleFonts.poppins(
+                                            color: AppColors.textPrimary,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          '${product.fullLocation}\n'
+                                          'Google Maps will show route and distance from your location.',
+                                          style: GoogleFonts.inter(
+                                            color: AppColors.textSecondary,
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Open directions in Google Maps',
+                                    onPressed: () => _openDirections(context),
+                                    icon: const Icon(
+                                      Icons.directions_outlined,
+                                      color: AppColors.primaryGreen,
+                                    ),
+                                  ),
+                                ],
                               ),
-                              const SizedBox(width: 6),
+                            ),
+                            
+                            const SizedBox(height: 16),
+                            Text(
+                              'Lango trade tips',
+                              style: GoogleFonts.poppins(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            GlassContainer(
+                              borderRadius: 20,
+                              padding: const EdgeInsets.all(16),
+                              child: Column(
+                                children: const [
+                                  _TipRow(
+                                    icon: Icons.handshake_outlined,
+                                    text:
+                                        'Meet in a safe public place and inspect items before paying.',
+                                  ),
+                                  SizedBox(height: 10),
+                                  _TipRow(
+                                    icon: Icons.receipt_long_outlined,
+                                    text:
+                                        'Confirm quantity, quality, and final UGX price with the seller.',
+                                  ),
+                                  SizedBox(height: 10),
+                                  _TipRow(
+                                    icon: Icons.shield_outlined,
+                                    text:
+                                        'Avoid sending money in advance to people you do not know.',
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    onPressed: () =>
+                                        _showSafetyActions(context),
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor:
+                                          AppColors.deepForestGreen,
+                                      backgroundColor:
+                                          AppColors.harvestYellow,
+                                      side: const BorderSide(
+                                        color: AppColors.goldenYellow,
+                                        width: 1.5,
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 14,
+                                      ),
+                                    ),
+                                    icon: const Icon(Icons.shield_outlined),
+                                    label: const Text(
+                                      'Safety & listing controls',
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    onPressed: () => _shareListing(context),
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor:
+                                          AppColors.textPrimary,
+                                      side: const BorderSide(
+                                        color: AppColors.glassBorder,
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 12,
+                                      ),
+                                    ),
+                                    icon: const Icon(Icons.copy_outlined),
+                                    label: const Text('Copy details'),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (similar.isNotEmpty) ...[
+                              const SizedBox(height: 20),
                               Text(
-                                timeago.format(product.createdAt),
+                                'More like this',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Other listings you may want to compare',
                                 style: GoogleFonts.inter(
                                   fontSize: 13,
                                   color: AppColors.textSecondary,
                                 ),
                               ),
-                              const Spacer(),
-                              Text(
-                                posterType,
-                                style: GoogleFonts.inter(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.darkGreen,
+                              const SizedBox(height: 12),
+                              SizedBox(
+                                height: 250,
+                                child: ListView.separated(
+                                  scrollDirection: Axis.horizontal,
+                                  itemCount: similar.length,
+                                  separatorBuilder: (_, __) =>
+                                      const SizedBox(width: 12),
+                                  itemBuilder: (context, index) {
+                                    final ProductModel item =
+                                        similar[index];
+                                    return SizedBox(
+                                      width: 170,
+                                      child: ProductCard(
+                                        product: item,
+                                        onTap: () {
+                                          Navigator.of(context).push(
+                                            MaterialPageRoute(
+                                              builder: (_) =>
+                                                  ProductDetailsScreen(
+                                                    product: item,
+                                                  ),
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                    );
+                                  },
                                 ),
                               ),
                             ],
-                          ),
-                          if (avg != null && avg > 0) ...[
-                            const SizedBox(height: 10),
-                            _buildPriceInsight(avg),
                           ],
-                        ],
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 160),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+              ),
+              Positioned(
+                left: 16,
+                right: 16,
+                bottom: 16,
+                child: SafeArea(
+                  top: false,
+                  child: GlassContainer(
+                    borderRadius: 24,
+                    padding: const EdgeInsets.all(12),
+                    color: AppColors.navBarBackground,
+                    child: Row(
                       children: [
-                        if (product.description.trim().isNotEmpty) ...[
-                          Text(
-                            'About this listing',
-                            style: GoogleFonts.poppins(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          GlassContainer(
-                            borderRadius: 20,
-                            padding: const EdgeInsets.all(16),
-                            child: Text(
-                              product.description.trim(),
-                              style: GoogleFonts.inter(
-                                fontSize: 14,
-                                height: 1.45,
-                                color: AppColors.textPrimary,
+                        if (product.showSellerNumber &&
+                            product.farmerPhone.trim().isNotEmpty) ...[
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () => _callSeller(context),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: AppColors.textPrimary,
+                                side: const BorderSide(
+                                  color: AppColors.glassBorder,
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 14,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                              ),
+                              icon: const Icon(Icons.call_outlined),
+                              label: Text(
+                                'Call Seller',
+                                style: GoogleFonts.inter(
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(width: 12),
                         ],
-                        if (settings.smsGatewayNumber != null &&
-                            settings.smsProductDetailsCommand != null) ...[
-                          SmsFallbackButton(
-                            gatewayNumber: settings.smsGatewayNumber!,
-                            command:
-                                '${settings.smsProductDetailsCommand} ${product.name}',
-                          ),
-                          const SizedBox(height: 16),
-                        ],
-                        Text(
-                          'Details',
-                          style: GoogleFonts.poppins(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        GlassContainer(
-                          borderRadius: 20,
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            children: [
-                              _DetailRow(
-                                icon: Icons.category_outlined,
-                                label: 'Category',
-                                value: product.category,
-                              ),
-                              const SizedBox(height: 14),
-                              _DetailRow(
-                                icon: Icons.scale_outlined,
-                                label: 'Quantity',
-                                value: quantityText,
-                              ),
-                              const SizedBox(height: 14),
-                              _DetailRow(
-                                icon: Icons.location_on_outlined,
-                                label: 'Location',
-                                value: product.fullLocation,
-                              ),
-                              const SizedBox(height: 14),
-                              _DetailRow(
-                                icon: Icons.storefront_outlined,
-                                label: 'Seller',
-                                value: sellerDisplay,
-                              ),
-                              const SizedBox(height: 14),
-                              _DetailRow(
-                                icon: Icons.verified_user_outlined,
-                                label: 'Contact',
-                                value:
-                                    product.showSellerNumber &&
-                                        product.farmerPhone.trim().isNotEmpty
-                                    ? 'Phone number shared by seller'
-                                    : 'Chat first to arrange details',
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        GlassContainer(
-                          borderRadius: 18,
-                          padding: const EdgeInsets.all(14),
-                          child: Row(
-                            children: [
-                              const Icon(
-                                Icons.map_outlined,
-                                color: AppColors.primaryGreen,
-                                size: 26,
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Location & directions',
-                                      style: GoogleFonts.poppins(
-                                        color: AppColors.textPrimary,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 3),
-                                    Text(
-                                      '${product.fullLocation}\n'
-                                      'Google Maps will show route and distance from your location.',
-                                      style: GoogleFonts.inter(
-                                        color: AppColors.textSecondary,
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              IconButton(
-                                tooltip: 'Open directions in Google Maps',
-                                onPressed: () => _openDirections(context),
-                                icon: const Icon(
-                                  Icons.directions_outlined,
-                                  color: AppColors.primaryGreen,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'Lango trade tips',
-                          style: GoogleFonts.poppins(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        GlassContainer(
-                          borderRadius: 20,
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            children: const [
-                              _TipRow(
-                                icon: Icons.handshake_outlined,
-                                text:
-                                    'Meet in a safe public place and inspect items before paying.',
-                              ),
-                              SizedBox(height: 10),
-                              _TipRow(
-                                icon: Icons.receipt_long_outlined,
-                                text:
-                                    'Confirm quantity, quality, and final UGX price with the seller.',
-                              ),
-                              SizedBox(height: 10),
-                              _TipRow(
-                                icon: Icons.shield_outlined,
-                                text:
-                                    'Avoid sending money in advance to people you do not know.',
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                onPressed: () => _showSafetyActions(context),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: AppColors.deepForestGreen,
-                                  backgroundColor: AppColors.harvestYellow,
-                                  side: const BorderSide(
-                                    color: AppColors.goldenYellow,
-                                    width: 1.5,
-                                  ),
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 14,
-                                  ),
-                                ),
-                                icon: const Icon(Icons.shield_outlined),
-                                label: const Text(
-                                  'Safety & listing controls',
-                                  textAlign: TextAlign.center,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                onPressed: () => _shareListing(context),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: AppColors.textPrimary,
-                                  side: const BorderSide(
-                                    color: AppColors.glassBorder,
-                                  ),
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 12,
-                                  ),
-                                ),
-                                icon: const Icon(Icons.copy_outlined),
-                                label: const Text('Copy details'),
-                              ),
-                            ),
-                          ],
-                        ),
-                        if (similar.isNotEmpty) ...[
-                          const SizedBox(height: 20),
-                          Text(
-                            'More like this',
-                            style: GoogleFonts.poppins(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Other listings you may want to compare',
-                            style: GoogleFonts.inter(
-                              fontSize: 13,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          SizedBox(
-                            height: 250,
-                            child: ListView.separated(
-                              scrollDirection: Axis.horizontal,
-                              itemCount: similar.length,
-                              separatorBuilder: (_, __) =>
-                                  const SizedBox(width: 12),
-                              itemBuilder: (context, index) {
-                                final ProductModel item = similar[index];
-                                return SizedBox(
-                                  width: 170,
-                                  child: ProductCard(
-                                    product: item,
-                                    onTap: () {
-                                      Navigator.of(context).push(
-                                        MaterialPageRoute(
-                                          builder: (_) => ProductDetailsScreen(
-                                            product: item,
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            Positioned(
-              left: 16,
-              right: 16,
-              bottom: 16,
-              child: SafeArea(
-                top: false,
-                child: GlassContainer(
-                  borderRadius: 24,
-                  padding: const EdgeInsets.all(12),
-                  color: AppColors.navBarBackground,
-                  child: Row(
-                    children: [
-                      if (product.showSellerNumber &&
-                          product.farmerPhone.trim().isNotEmpty) ...[
                         Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: () => _callSeller(context),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: AppColors.textPrimary,
-                              side: const BorderSide(
-                                color: AppColors.glassBorder,
+                          flex:
+                              (product.showSellerNumber &&
+                                  product.farmerPhone.trim().isNotEmpty)
+                              ? 1
+                              : 2,
+                          child: FilledButton.icon(
+                            onPressed: () => _chatWithSeller(context),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.darkGreen,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 14,
                               ),
-                              padding: const EdgeInsets.symmetric(vertical: 14),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(16),
                               ),
                             ),
-                            icon: const Icon(Icons.call_outlined),
+                            icon: const Icon(Icons.chat_bubble_outline),
                             label: Text(
-                              'Call Seller',
+                              'Chat to enquire',
                               style: GoogleFonts.inter(
-                                fontWeight: FontWeight.w600,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
                         ),
-                        const SizedBox(width: 12),
                       ],
-                      Expanded(
-                        flex:
-                            (product.showSellerNumber &&
-                                product.farmerPhone.trim().isNotEmpty)
-                            ? 1
-                            : 2,
-                        child: FilledButton.icon(
-                          onPressed: () => _chatWithSeller(context),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: AppColors.darkGreen,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                          ),
-                          icon: const Icon(Icons.chat_bubble_outline),
-                          label: Text(
-                            'Chat to enquire',
-                            style: GoogleFonts.inter(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
+  // ─────────────── CAPTURE (photo / video) ───────────────
+  Future<void> _showCaptureMenu() async {
+    final String? choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: const Color(0xFF162033),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(
+                Icons.image_outlined,
+                color: AppColors.primaryGreen,
+              ),
+              title: const Text(
+                'Photo screenshot',
+                style: TextStyle(color: Colors.white),
+              ),
+              subtitle: const Text(
+                'Capture this page as an image',
+                style: TextStyle(color: Colors.white70, fontSize: 12),
+              ),
+              onTap: () => Navigator.pop(ctx, 'photo'),
+            ),
+            ListTile(
+              leading: const Icon(
+                Icons.videocam_outlined,
+                color: AppColors.harvestYellow,
+              ),
+              title: const Text(
+                'Video screenshot',
+                style: TextStyle(color: Colors.white),
+              ),
+              subtitle: const Text(
+                'Record a scrolling video of this page',
+                style: TextStyle(color: Colors.white70, fontSize: 12),
+              ),
+              onTap: () => Navigator.pop(ctx, 'video'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (choice == 'photo') await _capturePhotoScreenshot();
+    if (choice == 'video') await _captureVideoScreenshot();
+  }
+
+  Future<void> _capturePhotoScreenshot() async {
+    try {
+      if (_scrollController.hasClients) {
+        _scrollController.jumpTo(0);
+        await Future.delayed(const Duration(milliseconds: 250));
+      }
+
+      if (!mounted) return;
+      final double pixelRatio = MediaQuery.of(context).devicePixelRatio;
+      
+      final Uint8List? image = await _screenshotController.capture(
+        delay: const Duration(milliseconds: 50),
+        pixelRatio: pixelRatio,
+      );
+      
+      if (image == null) throw Exception('Failed to capture image');
+
+      final Directory dir = await getTemporaryDirectory();
+      final String filePath =
+          '${dir.path}/listing_${DateTime.now().millisecondsSinceEpoch}.png';
+      final File file = File(filePath);
+      await file.writeAsBytes(image);
+
+      if (!mounted) return;
+      
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(filePath)],
+          text: 'Check out ${product.name} on Buy From Lango!',
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Photo screenshot failed: $e')),
+      );
+    }
+  }
+
+  Future<void> _captureVideoScreenshot() async {
+    if (_isRecordingVideo) return;
+    setState(() => _isRecordingVideo = true);
+
+    try {
+      await FlutterScreenRecording.startRecordScreenAndAudio(
+        'listing_recording',
+      );
+
+      if (_scrollController.hasClients) {
+        _scrollController.jumpTo(0);
+        await Future.delayed(const Duration(milliseconds: 400));
+        final double maxExtent = _scrollController.position.maxScrollExtent;
+        const int steps = 40;
+        for (int i = 1; i <= steps; i++) {
+          _scrollController.jumpTo(maxExtent * (i / steps));
+          await Future.delayed(const Duration(milliseconds: 120));
+        }
+      }
+
+      // The linter says this method cannot return null, so we just use it directly.
+      final String filePath = await FlutterScreenRecording.stopRecordScreen;
+
+      if (!mounted) return;
+      
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(filePath)],
+          text: 'Check out ${product.name} on Buy From Lango!',
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Video screenshot failed: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _isRecordingVideo = false);
+    }
+  }
+
+  // ─────────────── helpers (unchanged from your file) ───────────────
   Widget _buildPriceInsight(double average) {
     final double price = product.pricePerKg;
     if (price <= 0 || average <= 0) return const SizedBox.shrink();
@@ -676,15 +871,14 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   }
 
   Future<void> _shareListing(BuildContext context) async {
-    final String text =
-        (StringBuffer()
-              ..writeln(product.name)
-              ..writeln('${product.pricePerKg.toStringAsFixed(0)} UGX')
-              ..writeln('Quantity: ${product.quantity} ${product.unit}')
-              ..writeln('Location: ${product.fullLocation}')
-              ..writeln('Category: ${product.category}')
-              ..write('Shared from Buy From Lango'))
-            .toString();
+    final String text = (StringBuffer()
+          ..writeln(product.name)
+          ..writeln('${product.pricePerKg.toStringAsFixed(0)} UGX')
+          ..writeln('Quantity: ${product.quantity} ${product.unit}')
+          ..writeln('Location: ${product.fullLocation}')
+          ..writeln('Category: ${product.category}')
+          ..write('Shared from Buy From Lango'))
+        .toString();
     await Clipboard.setData(ClipboardData(text: text));
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -834,9 +1028,9 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     final Uri uri = Uri(scheme: 'tel', path: phone);
     final bool launched = await launchUrl(uri);
     if (!launched && context.mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Could not start call to $phone')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not start call to $phone')),
+      );
     }
   }
 
@@ -881,8 +1075,8 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
 
   Future<void> _chatWithSeller(BuildContext context) async {
     try {
-      final String conversationId = await RemoteChatRepository()
-          .openProductConversation(product.id);
+      final String conversationId =
+          await RemoteChatRepository().openProductConversation(product.id);
       if (!context.mounted) return;
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
@@ -896,9 +1090,9 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
       );
     } catch (error) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Could not open chat: $error')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not open chat: $error')),
+      );
     }
   }
 }

@@ -442,6 +442,7 @@ class _BulkDemandsScreenState extends State<BulkDemandsScreen> {
                                       return;
                                     }
                                     setSheetState(() => isSubmitting = true);
+                                    bool submitted = false;
                                     try {
                                       if (demand != null) {
                                         final Map<String, dynamic>? updated =
@@ -485,6 +486,7 @@ class _BulkDemandsScreenState extends State<BulkDemandsScreen> {
                                             });
                                       }
                                       if (sheetContext.mounted) {
+                                        submitted = true;
                                         Navigator.pop(sheetContext, true);
                                       }
                                     } catch (error) {
@@ -499,7 +501,7 @@ class _BulkDemandsScreenState extends State<BulkDemandsScreen> {
                                         ),
                                       );
                                     } finally {
-                                      if (sheetContext.mounted) {
+                                      if (!submitted && sheetContext.mounted) {
                                         setSheetState(
                                           () => isSubmitting = false,
                                         );
@@ -538,14 +540,10 @@ class _BulkDemandsScreenState extends State<BulkDemandsScreen> {
         );
       },
     );
-    productController.dispose();
-    descriptionController.dispose();
-    quantityController.dispose();
-    priceController.dispose();
-    districtController.dispose();
-    buyerNameController.dispose();
-    buyerPhoneController.dispose();
-    buyerAddressController.dispose();
+    
+    // Controllers are intentionally NOT disposed here to avoid 
+    // "used after being disposed" exceptions during the sheet closing animation.
+    
     if (posted == true) {
       await _load();
       if (mounted) {

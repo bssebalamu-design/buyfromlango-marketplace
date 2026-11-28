@@ -58,13 +58,13 @@ class HelpSupportScreen extends StatelessWidget {
                       style: GoogleFonts.poppins(
                         fontSize: 20,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.primaryText,
+                        color: AppColors.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 6),
                     Text(
                       'Support for buying, selling and connecting across the Lango marketplace.',
-                      style: GoogleFonts.inter(color: AppColors.secondaryText),
+                      style: GoogleFonts.inter(color: AppColors.textSecondary),
                     ),
                     const SizedBox(height: 14),
                     Wrap(
@@ -88,21 +88,15 @@ class HelpSupportScreen extends StatelessWidget {
                             icon: const Icon(Icons.call_outlined),
                             label: Text('Call ${settings.supportPhone}'),
                           ),
-                        if (settings.errorMessage != null)
-                          Text(
-                            'Support phone unavailable. Please email support@fasbec.org.',
-                            style: GoogleFonts.inter(
-                              color: AppColors.errorRed,
-                              fontSize: 12,
+                        // DYNAMIC EMAIL BUTTON
+                        if (settings.supportEmail != null)
+                          OutlinedButton.icon(
+                            onPressed: () => _launch(
+                              Uri(scheme: 'mailto', path: settings.supportEmail),
                             ),
+                            icon: const Icon(Icons.email_outlined),
+                            label: Text(settings.supportEmail!),
                           ),
-                        OutlinedButton.icon(
-                          onPressed: () => _launch(
-                            Uri(scheme: 'mailto', path: 'support@fasbec.org'),
-                          ),
-                          icon: const Icon(Icons.email_outlined),
-                          label: const Text('support@fasbec.org'),
-                        ),
                         if (settings.appWebsiteUrl != null)
                           OutlinedButton.icon(
                             onPressed: () =>
@@ -130,7 +124,7 @@ class HelpSupportScreen extends StatelessWidget {
                 style: GoogleFonts.poppins(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.primaryText,
+                  color: AppColors.textPrimary,
                 ),
               ),
               const SizedBox(height: 10),
@@ -146,12 +140,12 @@ class HelpSupportScreen extends StatelessWidget {
                       tilePadding: const EdgeInsets.symmetric(horizontal: 8),
                       childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
                       iconColor: AppColors.primaryGreen,
-                      collapsedIconColor: AppColors.secondaryText,
+                      collapsedIconColor: AppColors.textSecondary,
                       title: Text(
                         f.$1,
                         style: GoogleFonts.poppins(
                           fontWeight: FontWeight.w600,
-                          color: AppColors.primaryText,
+                          color: AppColors.textPrimary,
                           fontSize: 14,
                         ),
                       ),
@@ -161,7 +155,7 @@ class HelpSupportScreen extends StatelessWidget {
                           child: Text(
                             f.$2,
                             style: GoogleFonts.inter(
-                              color: AppColors.secondaryText,
+                              color: AppColors.textSecondary,
                               height: 1.4,
                             ),
                           ),
@@ -184,7 +178,7 @@ class HelpSupportScreen extends StatelessWidget {
                       child: Text(
                         'Safety tip: meet in public places, verify products/services, and agree on payment terms before completing a transaction.',
                         style: GoogleFonts.inter(
-                          color: AppColors.secondaryText,
+                          color: AppColors.textSecondary,
                           fontSize: 13,
                         ),
                       ),
@@ -210,7 +204,7 @@ class HelpSupportScreen extends StatelessWidget {
                             'Account & data requests',
                             style: GoogleFonts.poppins(
                               fontWeight: FontWeight.w600,
-                              color: AppColors.primaryText,
+                              color: AppColors.textPrimary,
                             ),
                           ),
                         ),
@@ -221,7 +215,7 @@ class HelpSupportScreen extends StatelessWidget {
                       'To request account deletion, data deletion, or correction of your information, contact marketplace support or your administrator with your registered phone number and request details. '
                       'You can also review the in-app Privacy & Data notice for what is collected and how it is used.',
                       style: GoogleFonts.inter(
-                        color: AppColors.secondaryText,
+                        color: AppColors.textSecondary,
                         fontSize: 13,
                         height: 1.4,
                       ),

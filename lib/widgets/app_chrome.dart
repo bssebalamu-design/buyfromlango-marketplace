@@ -246,6 +246,8 @@ class _AppChromeState extends State<AppChrome> {
                   ),
                 ),
                 const SizedBox(width: 10),
+                
+                // FIXED: Wrapped in Expanded to prevent horizontal overflow
                 Expanded(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -272,6 +274,7 @@ class _AppChromeState extends State<AppChrome> {
                     ],
                   ),
                 ),
+                
                 Semantics(
                   label: 'Market insights',
                   button: true,

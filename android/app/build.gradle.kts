@@ -16,7 +16,7 @@ val keystoreProperties = Properties().apply {
 val signingValues = mapOf(
     "keyAlias" to (keystoreProperties.getProperty("keyAlias") ?: System.getenv("KEY_ALIAS")),
     "keyPassword" to (keystoreProperties.getProperty("keyPassword") ?: System.getenv("KEY_PASSWORD")),
-    "storePassword" to (keystoreProperties.getProperty("storePassword") ?: System.getenv("KEY_STORE_PASSWORD")),
+    "storePassword" to (keystoreProperties.getProperty("storePassword") ?: System.getenv("KEYSTORE_PASSWORD")),
     "storeFile" to (keystoreProperties.getProperty("storeFile") ?: System.getenv("KEYSTORE_FILE")),
 )
 val releaseKeystore = signingValues["storeFile"]?.let { file(it) }
@@ -24,7 +24,8 @@ val hasReleaseSigning = signingValues.values.all { !it.isNullOrBlank() } &&
     releaseKeystore?.isFile == true
 
 android {
-    namespace = "com.example.marketplace"
+    // CHANGED: Updated to your new package name
+    namespace = "com.fasbec.buyfromlango"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -38,8 +39,8 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.marketplace"
+        // CHANGED: Updated to your new package name
+        applicationId = "com.fasbec.buyfromlango"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
