@@ -112,16 +112,15 @@ class AboutScreen extends StatelessWidget {
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
-                                // REMOVED fixed height/width. 
-                                // Using a SizedBox with a generous width to allow the logo to scale properly.
+                                // INCREASED THE WIDTH to match the scale of sponsor logos
                                 SizedBox(
-                                  width: 60, // Adjust this value if you want the logo bigger/smaller
+                                  width: 100, // Increased from 60 to 100
                                   child: Image.asset(
                                     'assets/partners/fasbec.png',
                                     fit: BoxFit.contain,
                                   ),
                                 ),
-                                const SizedBox(width: 10),
+                                const SizedBox(width: 16),
                                 Expanded(
                                   child: Text(
                                     'FAMILY STRENGTH FOR A BETTER CHILD',

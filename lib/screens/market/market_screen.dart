@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -90,16 +91,14 @@ class _MarketScreenState extends State<MarketScreen> {
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
-                            // ── NEW REFRESH BUTTON ──
+                            // ── REFRESH BUTTON (FIXED ASYNC) ──
                             IconButton(
                               tooltip: 'Refresh marketplace',
                               onPressed: () async {
+                                final AppSettingsProvider settingsProvider =
+                                    context.read<AppSettingsProvider>();
                                 await marketProvider.fetchProducts();
-                                if (context.mounted) {
-                                  await context
-                                      .read<AppSettingsProvider>()
-                                      .loadSettings();
-                                }
+                                await settingsProvider.loadSettings();
                               },
                               icon: const Icon(
                                 Icons.refresh,
@@ -613,15 +612,29 @@ class _MarketScreenState extends State<MarketScreen> {
     );
   }
 
+  // ── FIXED: guards match the context being used ──
   Future<void> _captureAndShareScreenshot() async {
+    final BuildContext currentContext = context;
     try {
+      // Wait for the next frame to ensure the RepaintBoundary is painted
+      await WidgetsBinding.instance.endOfFrame;
+
+      // Slight delay for Web to ensure everything is rendered
+      if (kIsWeb) {
+        await Future.delayed(const Duration(milliseconds: 300));
+      }
+
+      // Guard the SAME context we are about to use
+      if (!currentContext.mounted) return;
+
       await captureAndShareScreenshot(
-        context: context,
+        context: currentContext,
         boundaryKey: _screenshotKey,
         fileName: 'marketplace-${DateTime.now().millisecondsSinceEpoch}.png',
         text: 'Marketplace listings from Buy From Lango',
       );
     } catch (error) {
+      // State.mounted guards State.context (used by ScaffoldMessenger.of)
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Could not create screenshot: $error')),
@@ -1135,7 +1148,7 @@ class _MarketScreenState extends State<MarketScreen> {
                                     child: child!,
                                   ),
                                 );
-                                if (picked != null) {
+                                if (picked != null && sheetContext.mounted) {
                                   setModalState(() {
                                     final DateTime end =
                                         tempDateRange?.end ?? picked;
@@ -1192,7 +1205,7 @@ class _MarketScreenState extends State<MarketScreen> {
                                     child: child!,
                                   ),
                                 );
-                                if (picked != null) {
+                                if (picked != null && sheetContext.mounted) {
                                   setModalState(() {
                                     final DateTime start =
                                         tempDateRange?.start ?? picked;
