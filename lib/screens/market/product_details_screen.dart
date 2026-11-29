@@ -727,7 +727,8 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     setState(() => _isRecordingVideo = true);
 
     try {
-      await FlutterScreenRecording.startRecordScreenAndAudio(
+      // Changed to MoinsenScreenRecording
+      await MoinsenScreenRecording.startRecordScreenAndAudio(
         'listing_recording',
       );
 
@@ -742,8 +743,8 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
         }
       }
 
-      // The linter says this method cannot return null, so we just use it directly.
-      final String filePath = await FlutterScreenRecording.stopRecordScreen;
+      // Changed to MoinsenScreenRecording
+      final String filePath = await MoinsenScreenRecording.stopRecordScreen;
 
       if (!mounted) return;
       

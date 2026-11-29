@@ -314,8 +314,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
 
   Future<void> _pickAudio() async {
     try {
+      // FIXED: Used FilePicker.platform.pickFiles
       final FilePickerResult? result =
-          await FilePicker.pickFiles(type: FileType.audio, withData: true);
+          await FilePicker.platform.pickFiles(type: FileType.audio, withData: true);
       final PlatformFile? file = result?.files.singleOrNull;
       if (file == null) return;
       final Uint8List? bytes = file.bytes ??

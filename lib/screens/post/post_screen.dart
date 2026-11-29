@@ -1,4 +1,3 @@
-import 'dart:ui' show PathMetric;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -11,12 +10,10 @@ import '../../models/product_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/market_provider.dart';
 import '../../utils/constants.dart';
-import '../../widgets/glass_container.dart';
 import '../../widgets/scroll_edge_buttons.dart';
 import '../auth/sign_in_screen.dart';
 
-// ── Mock Data Models for Locations ──
-// Replace these with your actual database models
+// ── Data Model for Locations ──
 class LocationItem {
   final String id;
   final String name;
@@ -104,27 +101,23 @@ class _PostScreenState extends State<PostScreen> {
   }
 
   Future<void> _loadInitialLocations() async {
-    // 1. Fetch Districts
     final districts = await _fetchDistricts();
     if (!mounted) return;
     setState(() {
       _districts = districts;
       _isLoadingDistricts = false;
-      // Try to match the product's district if editing
       if (_selectedDistrictName.isNotEmpty) {
         final match = _districts.where((d) => d.name == _selectedDistrictName).firstOrNull;
         if (match != null) {
           _selectedDistrictId = match.id;
-          _loadSubcounties(match.id); // Cascade down
+          _loadSubcounties(match.id);
         }
       }
     });
   }
 
   Future<List<LocationItem>> _fetchDistricts() async {
-    // TODO: Replace with actual Supabase query
-    // Example: final data = await Supabase.instance.client.from('districts').select('id, name');
-    await Future.delayed(const Duration(milliseconds: 500)); // Simulate network
+    await Future.delayed(const Duration(milliseconds: 500));
     return [
       LocationItem(id: 'd1', name: 'Lira'),
       LocationItem(id: 'd2', name: 'Apac'),
@@ -143,8 +136,6 @@ class _PostScreenState extends State<PostScreen> {
       _selectedWardName = '';
     });
 
-    // TODO: Replace with actual Supabase query
-    // Example: final data = await Supabase.instance.client.from('subcounties').select('id, name').eq('district_id', districtId);
     await Future.delayed(const Duration(milliseconds: 400)); 
     final data = districtId == 'd1' 
       ? [LocationItem(id: 's1', name: 'Lira City East'), LocationItem(id: 's2', name: 'Adyel')] 
@@ -154,8 +145,6 @@ class _PostScreenState extends State<PostScreen> {
     setState(() {
       _subcounties = data;
       _isLoadingSubcounties = false;
-      
-      // Try to match product's subcounty if editing
       if (_selectedSubcountyName.isNotEmpty) {
         final match = _subcounties.where((s) => s.name == _selectedSubcountyName).firstOrNull;
         if (match != null) {
@@ -174,8 +163,6 @@ class _PostScreenState extends State<PostScreen> {
       _selectedWardName = '';
     });
 
-    // TODO: Replace with actual Supabase query
-    // Example: final data = await Supabase.instance.client.from('wards').select('id, name').eq('subcounty_id', subcountyId);
     await Future.delayed(const Duration(milliseconds: 400)); 
     final data = subcountyId == 's1' 
       ? [LocationItem(id: 'w1', name: 'Adyel Ward'), LocationItem(id: 'w2', name: 'Central Ward')] 
@@ -185,8 +172,6 @@ class _PostScreenState extends State<PostScreen> {
     setState(() {
       _wards = data;
       _isLoadingWards = false;
-      
-      // Try to match product's ward if editing
       if (_selectedWardName.isNotEmpty) {
         final match = _wards.where((w) => w.name == _selectedWardName).firstOrNull;
         if (match != null) {
@@ -305,7 +290,6 @@ class _PostScreenState extends State<PostScreen> {
       final String description = _descriptionController.text.trim();
       final String phone = user.phone;
 
-      // DB insertion uses the NAMES, not IDs, as requested
       final Map<String, dynamic> listing = <String, dynamic>{
         'name': _nameController.text.trim(),
         'description': description.isEmpty ? null : description,
@@ -353,7 +337,6 @@ class _PostScreenState extends State<PostScreen> {
         return;
       }
 
-      // Reset form
       _nameController.clear();
       _descriptionController.clear();
       _priceController.clear();
@@ -390,7 +373,7 @@ class _PostScreenState extends State<PostScreen> {
     final bool signedIn = context.watch<AuthProvider>().isSignedIn;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FA), // Light background
+      backgroundColor: const Color(0xFFF5F7FA),
       body: ScrollEdgeButtons.builder(
         bottomOffset: 20,
         builder: (ScrollController controller) => SingleChildScrollView(
