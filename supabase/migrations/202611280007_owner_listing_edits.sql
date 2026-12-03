@@ -12,7 +12,7 @@ drop policy if exists "owners can read their listings" on public.products;
 create policy "owners can read their listings"
   on public.products for select to authenticated
   using (
-    user_id = auth.uid()
+    farmer_id = auth.uid()
     or (
       nullif(
         regexp_replace(coalesce(farmer_phone, ''), '[^0-9]', '', 'g'),
@@ -32,13 +32,13 @@ drop policy if exists "authenticated users can create their listings"
   on public.products;
 create policy "authenticated users can create their listings"
   on public.products for insert to authenticated
-  with check (user_id = auth.uid());
+  with check (farmer_id = auth.uid());
 
 drop policy if exists "owners can update their listings" on public.products;
 create policy "owners can update their listings"
   on public.products for update to authenticated
   using (
-    user_id = auth.uid()
+    farmer_id = auth.uid()
     or (
       nullif(
         regexp_replace(coalesce(farmer_phone, ''), '[^0-9]', '', 'g'),
@@ -54,7 +54,7 @@ create policy "owners can update their listings"
     )
   )
   with check (
-    user_id = auth.uid()
+    farmer_id = auth.uid()
     or (
       nullif(
         regexp_replace(coalesce(farmer_phone, ''), '[^0-9]', '', 'g'),
@@ -75,7 +75,7 @@ drop policy if exists "listing updates require owner identity"
 create policy "listing updates require owner identity"
   on public.products as restrictive for update to authenticated
   using (
-    user_id = auth.uid()
+    farmer_id = auth.uid()
     or (
       nullif(
         regexp_replace(coalesce(farmer_phone, ''), '[^0-9]', '', 'g'),
@@ -91,7 +91,7 @@ create policy "listing updates require owner identity"
     )
   )
   with check (
-    user_id = auth.uid()
+    farmer_id = auth.uid()
     or (
       nullif(
         regexp_replace(coalesce(farmer_phone, ''), '[^0-9]', '', 'g'),

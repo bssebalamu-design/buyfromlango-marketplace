@@ -17,35 +17,6 @@ class AboutScreen extends StatelessWidget {
           'A global initiative to eliminate violence against women and girls.',
       assetPath: 'assets/partners/spotlight-initiative.png',
     ),
-    _SponsorInfo(
-      name: 'United Nations',
-      description: 'The United Nations emblem.',
-      assetPath: 'assets/partners/un_logo.png',
-    ),
-    _SponsorInfo(
-      name: 'European Union',
-      description:
-          'The European Union supports partnerships that strengthen communities and inclusive growth.',
-      assetPath: 'assets/partners/eu-logo.png',
-    ),
-    _SponsorInfo(
-      name: 'United Nations Development Programme (UNDP)',
-      description:
-          'The United Nations Development Programme supports sustainable development and inclusive livelihoods.',
-      assetPath: 'assets/partners/undp.png',
-    ),
-    _SponsorInfo(
-      name: 'Sustainable Development Goals (SDGs)',
-      description:
-          'The SDG wheel represents the United Nations Sustainable Development Goals.',
-      assetPath: 'assets/partners/sdg-wheel.png',
-    ),
-    _SponsorInfo(
-      name: 'SDG 5: Gender Equality',
-      description:
-          'Sustainable Development Goal 5 promotes gender equality and the empowerment of women and girls.',
-      assetPath: 'assets/partners/sdg-gender-equality.png',
-    ),
   ];
 
   @override
@@ -85,7 +56,7 @@ class AboutScreen extends StatelessWidget {
                       const SizedBox(height: 16),
                       GlassContainer(
                         borderRadius: 24,
-                        padding: const EdgeInsets.all(20),
+                        padding: const EdgeInsets.all(16),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -107,34 +78,20 @@ class AboutScreen extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(height: 8),
-                            
-                            // --- FASBEC LOGO + TEXT ROW START ---
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                // INCREASED THE WIDTH to match the scale of sponsor logos
-                                SizedBox(
-                                  width: 100, // Increased from 60 to 100
-                                  child: Image.asset(
-                                    'assets/partners/fasbec.png',
-                                    fit: BoxFit.contain,
-                                  ),
-                                ),
-                                const SizedBox(width: 16),
-                                Expanded(
-                                  child: Text(
-                                    'FAMILY STRENGTH FOR A BETTER CHILD',
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.textPrimary,
-                                    ),
-                                  ),
-                                ),
-                              ],
+                            const _PartnerLogo(
+                              assetPath: 'assets/partners/fasbec.png',
+                              semanticLabel: 'FASBEC',
                             ),
-                            // --- FASBEC LOGO + TEXT ROW END ---
-
+                            const SizedBox(height: 12),
+                            Text(
+                              'FAMILY STRENGTH FOR A BETTER CHILD',
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.poppins(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
                             const SizedBox(height: 8),
                             Text.rich(
                               TextSpan(
@@ -221,7 +178,10 @@ class AboutScreen extends StatelessWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                _SponsorLogo(sponsor: sponsor),
+                                _PartnerLogo(
+                                  assetPath: sponsor.assetPath,
+                                  semanticLabel: sponsor.name,
+                                ),
                                 const SizedBox(height: 12),
                                 Text(
                                   sponsor.name,
@@ -259,10 +219,11 @@ class AboutScreen extends StatelessWidget {
   }
 }
 
-class _SponsorLogo extends StatelessWidget {
-  const _SponsorLogo({required this.sponsor});
+class _PartnerLogo extends StatelessWidget {
+  const _PartnerLogo({required this.assetPath, required this.semanticLabel});
 
-  final _SponsorInfo sponsor;
+  final String assetPath;
+  final String semanticLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -274,9 +235,9 @@ class _SponsorLogo extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         color: Colors.white,
         child: Image.asset(
-          sponsor.assetPath,
+          assetPath,
           fit: BoxFit.contain,
-          semanticLabel: sponsor.name,
+          semanticLabel: semanticLabel,
         ),
       ),
     );

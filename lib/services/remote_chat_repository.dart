@@ -14,7 +14,7 @@ class RemoteChatRepository {
   String get _userId {
     final String? id = _client.auth.currentUser?.id;
     if (id == null) {
-      throw StateError('A verified phone session is required to use chat.');
+      throw StateError('An authenticated session is required to use chat.');
     }
     return id;
   }

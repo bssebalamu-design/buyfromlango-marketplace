@@ -21,6 +21,7 @@ class ProductModel {
   final String subcounty;
   final String ward;
   final String? imageUrl;
+  final List<String> imageUrls;
   final String status;
   final String source;
   final bool showSellerNumber;
@@ -44,14 +45,23 @@ class ProductModel {
     required this.subcounty,
     required this.ward,
     this.imageUrl,
+    this.imageUrls = const <String>[],
     required this.status,
     required this.source,
-    required this.showSellerNumber,
+    required bool showSellerNumber,
     this.viewCount = 0,
     required this.createdAt,
-  });
+  }) : showSellerNumber =
+           showSellerNumber || source.trim().toLowerCase().contains('sms');
 
   factory ProductModel.fromJson(Map<String, dynamic> json) {
+    final dynamic rawImageUrls = json['image_urls'];
+    final List<String> imageUrls = rawImageUrls is List
+        ? rawImageUrls
+              .map((dynamic value) => value.toString())
+              .where((String value) => value.trim().isNotEmpty)
+              .toList()
+        : <String>[];
     return ProductModel(
       id: json['id']?.toString() ?? '',
       farmerId: (json['farmer_id'] ?? json['user_id'])?.toString() ?? '',
@@ -75,7 +85,10 @@ class ProductModel {
       district: json['district']?.toString() ?? 'Unknown',
       subcounty: json['subcounty']?.toString() ?? 'Unknown',
       ward: json['ward']?.toString() ?? 'Unknown',
-      imageUrl: json['image_url']?.toString(),
+      imageUrl:
+          json['image_url']?.toString() ??
+          (imageUrls.isEmpty ? null : imageUrls.first),
+      imageUrls: imageUrls,
       status: json['status']?.toString() ?? 'available',
       source: json['source']?.toString() ?? 'sms',
       showSellerNumber:
@@ -90,6 +103,18 @@ class ProductModel {
 
   String get displayLocation => fullLocation;
 
+  bool get isSmsListing => source.trim().toLowerCase().contains('sms');
+
+  List<String> get galleryImageUrls {
+    final List<String> urls = imageUrls.isNotEmpty
+        ? imageUrls
+        : <String>[if (imageUrl?.trim().isNotEmpty == true) imageUrl!.trim()];
+    if (urls.isNotEmpty && imageUrl?.trim().isNotEmpty == true) {
+      return <String>{imageUrl!.trim(), ...urls}.toList();
+    }
+    return urls;
+  }
+
   String get fullLocation {
     final List<String> parts = _uniqueLocationParts(<String>[
       ward,
@@ -97,6 +122,17 @@ class ProductModel {
       district,
     ]);
     if (parts.isEmpty) return 'Lango';
+    return parts.join(', ');
+  }
+
+  String get mapSearchAddress {
+    final List<String> parts = _uniqueLocationParts(<String>[
+      ward,
+      subcounty,
+      district,
+      'Uganda',
+    ]);
+    if (parts.length == 1) return 'Lango, Uganda';
     return parts.join(', ');
   }
 

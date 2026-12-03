@@ -55,20 +55,20 @@ class _SellerCatalogScreenState extends State<SellerCatalogScreen> {
     final String userId = widget.userId.trim();
     final String farmerId = widget.farmerId.trim();
     final String phone = widget.phone.trim();
-    if (userId.isNotEmpty) {
-      return client
-          .from('products')
-          .select()
-          .eq('user_id', userId)
-          .eq('status', 'available')
-          .order('created_at', ascending: false)
-          .range(offset, offset + _pageSize - 1);
-    }
     if (farmerId.isNotEmpty) {
       return client
           .from('products')
           .select()
           .eq('farmer_id', farmerId)
+          .eq('status', 'available')
+          .order('created_at', ascending: false)
+          .range(offset, offset + _pageSize - 1);
+    }
+    if (userId.isNotEmpty) {
+      return client
+          .from('products')
+          .select()
+          .eq('farmer_id', userId)
           .eq('status', 'available')
           .order('created_at', ascending: false)
           .range(offset, offset + _pageSize - 1);

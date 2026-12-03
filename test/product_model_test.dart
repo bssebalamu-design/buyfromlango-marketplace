@@ -49,6 +49,27 @@ void main() {
     expect(product.displayLocation, 'Barodugu, Otuke');
   });
 
+  test('builds a Maps address from the selected area and country', () {
+    final ProductModel product = ProductModel.fromJson(<String, dynamic>{
+      'id': 'listing-map',
+      'name': 'Maize',
+      'district': 'Otuke',
+      'subcounty': 'Barodugu',
+      'ward': 'Barodugu',
+    });
+
+    expect(product.mapSearchAddress, 'Barodugu, Otuke, Uganda');
+  });
+
+  test('uses Lango when a listing has no map location', () {
+    final ProductModel product = ProductModel.fromJson(<String, dynamic>{
+      'id': 'listing-map-no-location',
+      'name': 'Maize',
+    });
+
+    expect(product.mapSearchAddress, 'Lango, Uganda');
+  });
+
   test('reads supported price sources and defaults unknown values', () {
     final ProductModel retail = ProductModel.fromJson(<String, dynamic>{
       'id': 'listing-retail',
@@ -63,5 +84,49 @@ void main() {
 
     expect(retail.priceSource, 'Retail');
     expect(fallback.priceSource, 'Farmgate');
+  });
+
+  test('keeps the first gallery image as the marketplace feature image', () {
+    final ProductModel product = ProductModel.fromJson(<String, dynamic>{
+      'id': 'listing-gallery',
+      'name': 'Maize',
+      'image_url': 'https://example.com/first.jpg',
+      'image_urls': <String>[
+        'https://example.com/first.jpg',
+        'https://example.com/second.jpg',
+      ],
+    });
+
+    expect(product.imageUrl, 'https://example.com/first.jpg');
+    expect(product.galleryImageUrls, <String>[
+      'https://example.com/first.jpg',
+      'https://example.com/second.jpg',
+    ]);
+  });
+
+  test('uses the legacy feature image for listings without a gallery', () {
+    final ProductModel product = ProductModel.fromJson(<String, dynamic>{
+      'id': 'listing-legacy-image',
+      'name': 'Beans',
+      'image_url': 'https://example.com/legacy.jpg',
+    });
+
+    expect(product.galleryImageUrls, <String>[
+      'https://example.com/legacy.jpg',
+    ]);
+  });
+
+  test('SMS listings expose the poster phone number by default', () {
+    final ProductModel smsListing = ProductModel.fromJson(<String, dynamic>{
+      'id': 'listing-sms',
+      'name': 'Maize',
+      'source': 'SMS',
+      'farmer_phone': '+256771234567',
+      'show_seller_number': false,
+    });
+
+    expect(smsListing.showSellerNumber, isTrue);
+    expect(smsListing.isSmsListing, isTrue);
+    expect(smsListing.farmerPhone, '+256771234567');
   });
 }

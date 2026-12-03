@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -16,6 +17,15 @@ class SmsFallbackButton extends StatelessWidget {
   final bool compact;
 
   Future<void> _launchSms(BuildContext context) async {
+    if (kIsWeb) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('SMS is not available in a browser. Use a phone.'),
+        ),
+      );
+      return;
+    }
+
     final Uri smsUri = Uri(
       scheme: 'sms',
       path: gatewayNumber,

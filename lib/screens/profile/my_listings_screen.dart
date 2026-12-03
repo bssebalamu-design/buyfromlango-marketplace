@@ -86,7 +86,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
       return await client
           .from('products')
           .select()
-          .eq('user_id', user.id)
+          .eq('farmer_id', user.id)
           .order('created_at', ascending: false)
           .range(offset, offset + _pageSize - 1);
     } catch (_) {

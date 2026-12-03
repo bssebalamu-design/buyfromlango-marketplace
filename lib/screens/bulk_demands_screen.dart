@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -540,10 +541,10 @@ class _BulkDemandsScreenState extends State<BulkDemandsScreen> {
         );
       },
     );
-    
-    // Controllers are intentionally NOT disposed here to avoid 
+
+    // Controllers are intentionally NOT disposed here to avoid
     // "used after being disposed" exceptions during the sheet closing animation.
-    
+
     if (posted == true) {
       await _load();
       if (mounted) {
@@ -803,6 +804,10 @@ class _DemandCardState extends State<_DemandCard> {
   Future<void> _launchContact(String scheme) async {
     final String phone = widget.demand.buyerPhone.trim();
     if (phone.isEmpty) return;
+    if (kIsWeb) {
+      _showLaunchError(scheme);
+      return;
+    }
     try {
       final bool launched = await launchUrl(Uri(scheme: scheme, path: phone));
       if (!launched && mounted) _showLaunchError(scheme);
@@ -813,10 +818,14 @@ class _DemandCardState extends State<_DemandCard> {
   }
 
   void _showLaunchError(String scheme) {
-    final String app = scheme == 'tel' ? 'phone' : 'SMS';
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Could not open the $app app on this device.')),
-    );
+    final String message = kIsWeb
+        ? scheme == 'sms'
+              ? 'SMS is not available in a browser. Use a phone.'
+              : 'Phone calls are not available in a browser.'
+        : 'Could not open the ${scheme == 'tel' ? 'phone' : 'SMS'} app on this device.';
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Widget _detailLine(IconData icon, String label, String value) {

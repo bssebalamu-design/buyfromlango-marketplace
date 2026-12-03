@@ -52,6 +52,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
                   'Account details such as your name and phone number when you create or use an account.',
                   'Listings you publish, including title, description, category, price, quantity, location details, and photos you choose to upload.',
                   'Contact preferences for a listing (for example, whether your phone number is shown to interested buyers, where supported).',
+                  'For listings posted by SMS, your phone number is shown to buyers by default.',
                   'Messages or enquiry text you enter in the app. Depending on the app version/backend configuration, chats may be stored locally on your device or handled by connected services.',
                 ],
               ),

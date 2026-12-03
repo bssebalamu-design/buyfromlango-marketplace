@@ -34,20 +34,27 @@ class _SignInScreenState extends State<SignInScreen> {
     if (form == null || !form.validate()) return;
 
     final AuthProvider auth = context.read<AuthProvider>();
-    final bool ok = await auth.signIn(
-      phone: _phoneController.text,
-      pin: _pinController.text,
-    );
+    try {
+      final bool ok = await auth.signIn(
+        phone: _phoneController.text,
+        pin: _pinController.text,
+      );
 
-    if (!mounted) return;
-    if (ok) {
-      Navigator.of(context).pop(true);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Signed in successfully.')));
-    } else {
+      if (!mounted) return;
+      if (ok) {
+        Navigator.of(context).pop(true);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Signed in successfully.')),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(auth.errorMessage ?? 'Sign in failed.')),
+        );
+      }
+    } catch (error) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(auth.errorMessage ?? 'Sign in failed.')),
+        SnackBar(content: Text(auth.errorMessage ?? 'Sign in failed: $error')),
       );
     }
   }

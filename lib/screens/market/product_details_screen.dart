@@ -37,7 +37,9 @@ class ProductDetailsScreen extends StatefulWidget {
 class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   final ScreenshotController _screenshotController = ScreenshotController();
   final ScrollController _scrollController = ScrollController();
+  final PageController _imagePageController = PageController();
   bool _isRecordingVideo = false;
+  int _currentImageIndex = 0;
 
   @override
   void initState() {
@@ -51,6 +53,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   @override
   void dispose() {
     _scrollController.dispose();
+    _imagePageController.dispose();
     super.dispose();
   }
 
@@ -125,8 +128,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                                 GlassContainer(
                                   borderRadius: 14,
                                   padding: const EdgeInsets.all(8),
-                                  onTap: () =>
-                                      Navigator.of(context).maybePop(),
+                                  onTap: () => Navigator.of(context).maybePop(),
                                   child: const Icon(
                                     Icons.arrow_back,
                                     color: AppColors.textPrimary,
@@ -306,8 +308,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                               const SizedBox(height: 16),
                             ],
                             if (settings.smsGatewayNumber != null &&
-                                settings.smsProductDetailsCommand !=
-                                    null) ...[
+                                settings.smsProductDetailsCommand != null) ...[
                               SmsFallbackButton(
                                 gatewayNumber: settings.smsGatewayNumber!,
                                 command:
@@ -356,18 +357,21 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                                   _DetailRow(
                                     icon: Icons.verified_user_outlined,
                                     label: 'Contact',
-                                    value: product.showSellerNumber &&
+                                    value:
+                                        product.showSellerNumber &&
                                             product.farmerPhone
                                                 .trim()
                                                 .isNotEmpty
-                                        ? 'Phone number shared by seller'
+                                        ? product.isSmsListing
+                                              ? product.farmerPhone
+                                              : 'Phone number shared by seller'
                                         : 'Chat first to arrange details',
                                   ),
                                 ],
                               ),
                             ),
                             const SizedBox(height: 12),
-                            
+
                             // ── LOCATION CARD (NO MAP) ──
                             GlassContainer(
                               borderRadius: 18,
@@ -386,7 +390,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                                           CrossAxisAlignment.start,
                                       children: [
                                         Text(
-                                          'Location & directions',
+                                          'Map location',
                                           style: GoogleFonts.poppins(
                                             color: AppColors.textPrimary,
                                             fontWeight: FontWeight.w600,
@@ -394,8 +398,8 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                                         ),
                                         const SizedBox(height: 3),
                                         Text(
-                                          '${product.fullLocation}\n'
-                                          'Google Maps will show route and distance from your location.',
+                                          '${product.mapSearchAddress}\n'
+                                          'View route distance or gas stations along the route.',
                                           style: GoogleFonts.inter(
                                             color: AppColors.textSecondary,
                                             fontSize: 12,
@@ -405,17 +409,27 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                                     ),
                                   ),
                                   IconButton(
-                                    tooltip: 'Open directions in Google Maps',
+                                    tooltip: 'Get driving directions',
                                     onPressed: () => _openDirections(context),
                                     icon: const Icon(
                                       Icons.directions_outlined,
                                       color: AppColors.primaryGreen,
                                     ),
                                   ),
+                                  IconButton(
+                                    tooltip:
+                                        'Find gas stations along the route',
+                                    onPressed: () =>
+                                        _openGasStationsAlongRoute(context),
+                                    icon: const Icon(
+                                      Icons.local_gas_station_outlined,
+                                      color: AppColors.primaryGreen,
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
-                            
+
                             const SizedBox(height: 16),
                             Text(
                               'Lango trade tips',
@@ -461,8 +475,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                                     style: OutlinedButton.styleFrom(
                                       foregroundColor:
                                           AppColors.deepForestGreen,
-                                      backgroundColor:
-                                          AppColors.harvestYellow,
+                                      backgroundColor: AppColors.harvestYellow,
                                       side: const BorderSide(
                                         color: AppColors.goldenYellow,
                                         width: 1.5,
@@ -483,8 +496,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                                   child: OutlinedButton.icon(
                                     onPressed: () => _shareListing(context),
                                     style: OutlinedButton.styleFrom(
-                                      foregroundColor:
-                                          AppColors.textPrimary,
+                                      foregroundColor: AppColors.textPrimary,
                                       side: const BorderSide(
                                         color: AppColors.glassBorder,
                                       ),
@@ -525,8 +537,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                                   separatorBuilder: (_, __) =>
                                       const SizedBox(width: 12),
                                   itemBuilder: (context, index) {
-                                    final ProductModel item =
-                                        similar[index];
+                                    final ProductModel item = similar[index];
                                     return SizedBox(
                                       width: 170,
                                       child: ProductCard(
@@ -605,9 +616,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                             style: FilledButton.styleFrom(
                               backgroundColor: AppColors.darkGreen,
                               foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(
-                                vertical: 14,
-                              ),
+                              padding: const EdgeInsets.symmetric(vertical: 14),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(16),
                               ),
@@ -692,12 +701,12 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
 
       if (!mounted) return;
       final double pixelRatio = MediaQuery.of(context).devicePixelRatio;
-      
+
       final Uint8List? image = await _screenshotController.capture(
         delay: const Duration(milliseconds: 50),
         pixelRatio: pixelRatio,
       );
-      
+
       if (image == null) throw Exception('Failed to capture image');
 
       final Directory dir = await getTemporaryDirectory();
@@ -707,7 +716,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
       await file.writeAsBytes(image);
 
       if (!mounted) return;
-      
+
       await SharePlus.instance.share(
         ShareParams(
           files: [XFile(filePath)],
@@ -716,9 +725,9 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Photo screenshot failed: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Photo screenshot failed: $e')));
     }
   }
 
@@ -747,7 +756,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
       final String filePath = await MoinsenScreenRecording.stopRecordScreen;
 
       if (!mounted) return;
-      
+
       await SharePlus.instance.share(
         ShareParams(
           files: [XFile(filePath)],
@@ -756,9 +765,9 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Video screenshot failed: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Video screenshot failed: $e')));
     } finally {
       if (mounted) setState(() => _isRecordingVideo = false);
     }
@@ -814,8 +823,53 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   }
 
   Widget _buildHeaderImage() {
-    final String? imageUrl = product.imageUrl;
-    if (imageUrl != null && imageUrl.trim().isNotEmpty) {
+    final List<String> imageUrls = product.galleryImageUrls;
+    if (imageUrls.isNotEmpty) {
+      if (imageUrls.length == 1) {
+        return _buildNetworkHeaderImage(imageUrls.first);
+      }
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          PageView.builder(
+            controller: _imagePageController,
+            itemCount: imageUrls.length,
+            onPageChanged: (int index) {
+              setState(() => _currentImageIndex = index);
+            },
+            itemBuilder: (BuildContext context, int index) =>
+                _buildNetworkHeaderImage(imageUrls[index]),
+          ),
+          Positioned(
+            bottom: 14,
+            left: 0,
+            right: 0,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List<Widget>.generate(
+                imageUrls.length,
+                (int index) => Container(
+                  width: 8,
+                  height: 8,
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: index == _currentImageIndex
+                        ? Colors.white
+                        : Colors.white.withValues(alpha: 0.55),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+    return _buildFallbackHeader();
+  }
+
+  Widget _buildNetworkHeaderImage(String imageUrl) {
+    if (imageUrl.trim().isNotEmpty) {
       return CachedNetworkImage(
         imageUrl: imageUrl,
         fit: BoxFit.cover,
@@ -872,14 +926,15 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   }
 
   Future<void> _shareListing(BuildContext context) async {
-    final String text = (StringBuffer()
-          ..writeln(product.name)
-          ..writeln('${product.pricePerKg.toStringAsFixed(0)} UGX')
-          ..writeln('Quantity: ${product.quantity} ${product.unit}')
-          ..writeln('Location: ${product.fullLocation}')
-          ..writeln('Category: ${product.category}')
-          ..write('Shared from Buy From Lango'))
-        .toString();
+    final String text =
+        (StringBuffer()
+              ..writeln(product.name)
+              ..writeln('${product.pricePerKg.toStringAsFixed(0)} UGX')
+              ..writeln('Quantity: ${product.quantity} ${product.unit}')
+              ..writeln('Location: ${product.fullLocation}')
+              ..writeln('Category: ${product.category}')
+              ..write('Shared from Buy From Lango'))
+            .toString();
     await Clipboard.setData(ClipboardData(text: text));
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -1029,24 +1084,33 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     final Uri uri = Uri(scheme: 'tel', path: phone);
     final bool launched = await launchUrl(uri);
     if (!launched && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not start call to $phone')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Could not start call to $phone')));
     }
   }
 
   Future<void> _openDirections(BuildContext context) async {
-    final String destination =
-        <String>[product.ward, product.subcounty, product.district, 'Uganda']
-            .where((part) {
-              final String value = part.trim().toLowerCase();
-              return value.isNotEmpty && value != 'unknown';
-            })
-            .join(', ');
     final Uri uri = Uri.https('www.google.com', '/maps/dir/', <String, String>{
       'api': '1',
-      'destination': destination,
+      'destination': product.mapSearchAddress,
+      'travelmode': 'driving',
     });
+    await _launchMapUri(context, uri);
+  }
+
+  Future<void> _openGasStationsAlongRoute(BuildContext context) async {
+    final Uri uri =
+        Uri.https('www.google.com', '/maps/search/', <String, String>{
+          'api': '1',
+          'query':
+              'gas stations along the route from my location to '
+              '${product.mapSearchAddress}',
+        });
+    await _launchMapUri(context, uri);
+  }
+
+  Future<void> _launchMapUri(BuildContext context, Uri uri) async {
     try {
       final bool launched = await launchUrl(
         uri,
@@ -1060,7 +1124,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     } catch (error) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not open directions: $error')),
+        SnackBar(content: Text('Could not open Google Maps: $error')),
       );
     }
   }
@@ -1076,8 +1140,8 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
 
   Future<void> _chatWithSeller(BuildContext context) async {
     try {
-      final String conversationId =
-          await RemoteChatRepository().openProductConversation(product.id);
+      final String conversationId = await RemoteChatRepository()
+          .openProductConversation(product.id);
       if (!context.mounted) return;
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
@@ -1091,9 +1155,9 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
       );
     } catch (error) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not open chat: $error')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Could not open chat: $error')));
     }
   }
 }

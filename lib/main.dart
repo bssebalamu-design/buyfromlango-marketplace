@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -14,6 +15,15 @@ import 'widgets/app_chrome.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: AppColors.softIvory,
+      statusBarIconBrightness: Brightness.dark,
+      systemNavigationBarColor: AppColors.softIvory,
+      systemNavigationBarDividerColor: AppColors.softIvory,
+      systemNavigationBarIconBrightness: Brightness.dark,
+    ),
+  );
 
   await Supabase.initialize(
     url: AppSupabaseConfig.url,
@@ -43,13 +53,15 @@ class MyApp extends StatelessWidget {
         theme: AppTheme.light(),
         darkTheme: AppTheme.dark(),
         themeMode: ThemeMode.light,
-        home: const _AppBackground(child: SplashScreen()),
-        builder: (context, child) => Listener(
-          behavior: HitTestBehavior.translucent,
-          onPointerDown: (_) => context.read<AuthProvider>().recordActivity(),
-          onPointerMove: (_) => context.read<AuthProvider>().recordActivity(),
-          onPointerUp: (_) => context.read<AuthProvider>().recordActivity(),
-          child: AppChrome(child: child ?? const SizedBox.shrink()),
+        home: const SplashScreen(),
+        builder: (context, child) => _AppBackground(
+          child: Listener(
+            behavior: HitTestBehavior.translucent,
+            onPointerDown: (_) => context.read<AuthProvider>().recordActivity(),
+            onPointerMove: (_) => context.read<AuthProvider>().recordActivity(),
+            onPointerUp: (_) => context.read<AuthProvider>().recordActivity(),
+            child: AppChrome(child: child ?? const SizedBox.shrink()),
+          ),
         ),
       ),
     );
