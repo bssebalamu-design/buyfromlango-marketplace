@@ -25,7 +25,7 @@ val hasReleaseSigning = signingValues.values.all { !it.isNullOrBlank() } &&
     releaseKeystore?.isFile == true
 
 android {
-    namespace = "com.fasbec.buyfromlango"
+    namespace = "com.fasbec.buyfromlangoapp"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -42,7 +42,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.fasbec.buyfromlango"
+        applicationId = "com.fasbec.buyfromlangoapp"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
