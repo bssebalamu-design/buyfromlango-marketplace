@@ -21,5 +21,6 @@
   "[typescript]": {
     "editor.defaultFormatter": "denoland.vscode-deno"
   },
-  "python.terminal.useEnvFile": true
+  "python.terminal.useEnvFile": true,
+  "java.configuration.updateBuildConfiguration": "disabled"
 }

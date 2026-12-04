@@ -1,4 +1,4 @@
-package com.fasbec.buyfromlango
+package com.fasbec.buyfromlangoapp
 
 import io.flutter.embedding.android.FlutterActivity
 
