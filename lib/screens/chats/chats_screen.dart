@@ -9,6 +9,7 @@ import 'package:timeago/timeago.dart' as timeago;
 import '../../models/remote_chat_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../utils/constants.dart';
+import '../../utils/friendly_error.dart';
 import '../../widgets/glass_container.dart';
 import '../../widgets/scroll_edge_buttons.dart';
 import '../auth/sign_in_screen.dart';
@@ -127,10 +128,18 @@ class _ChatsScreenState extends State<ChatsScreen> {
       if (!mounted || ownerId != _ownerId) return;
       setState(() {
         if (loadMore) {
-          _loadMoreError = error.toString();
+          _loadMoreError = friendlyErrorMessage(
+            error,
+            fallback:
+                'More conversations could not be loaded. Please try again.',
+          );
           _loadingMore = false;
         } else {
-          _error = error.toString();
+          _error = friendlyErrorMessage(
+            error,
+            fallback:
+                'Your conversations could not be loaded. Please try again.',
+          );
           _loading = false;
         }
       });
@@ -151,7 +160,15 @@ class _ChatsScreenState extends State<ChatsScreen> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not update conversation: $error')),
+        SnackBar(
+          content: Text(
+            friendlyErrorMessage(
+              error,
+              fallback:
+                  'The conversation could not be updated. Please try again.',
+            ),
+          ),
+        ),
       );
     }
   }
@@ -199,7 +216,14 @@ class _ChatsScreenState extends State<ChatsScreen> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not label conversation: $error')),
+        SnackBar(
+          content: Text(
+            friendlyErrorMessage(
+              error,
+              fallback: 'We could not save this label. Please try again.',
+            ),
+          ),
+        ),
       );
     }
   }
@@ -239,7 +263,15 @@ class _ChatsScreenState extends State<ChatsScreen> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not remove conversation: $error')),
+        SnackBar(
+          content: Text(
+            friendlyErrorMessage(
+              error,
+              fallback:
+                  'We could not remove this conversation. Please try again.',
+            ),
+          ),
+        ),
       );
     }
   }

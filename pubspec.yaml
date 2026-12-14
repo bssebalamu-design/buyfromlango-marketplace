@@ -56,6 +56,7 @@ dependencies:
   # Replaced flutter_screen_recording with the Gradle 9 compatible fork
   # Downgraded to 1.0.1 to match your Dart SDK ^3.9.2 constraint
   moinsen_screen_recording: ^1.0.1
+  google_sign_in: 7.2.0
 
 dev_dependencies:
   flutter_test:

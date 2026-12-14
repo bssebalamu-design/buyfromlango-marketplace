@@ -9,6 +9,7 @@ import '../providers/auth_provider.dart';
 import '../services/remote_chat_repository.dart';
 import '../utils/constants.dart';
 import '../utils/listing_options.dart';
+import '../utils/friendly_error.dart';
 import '../widgets/glass_container.dart';
 import '../widgets/scroll_edge_buttons.dart';
 import 'auth/sign_in_screen.dart';
@@ -123,7 +124,12 @@ class _BulkDemandsScreenState extends State<BulkDemandsScreen> {
       });
     } catch (error) {
       if (!mounted) return;
-      setState(() => _error = error.toString());
+      setState(
+        () => _error = friendlyErrorMessage(
+          error,
+          fallback: 'Bulk demands could not be loaded. Please try again.',
+        ),
+      );
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -154,7 +160,12 @@ class _BulkDemandsScreenState extends State<BulkDemandsScreen> {
       });
     } catch (error) {
       if (!mounted) return;
-      setState(() => _loadMoreError = error.toString());
+      setState(
+        () => _loadMoreError = friendlyErrorMessage(
+          error,
+          fallback: 'More demands could not be loaded. Please try again.',
+        ),
+      );
     } finally {
       if (mounted) setState(() => _loadingMore = false);
     }
@@ -497,7 +508,12 @@ class _BulkDemandsScreenState extends State<BulkDemandsScreen> {
                                       ).showSnackBar(
                                         SnackBar(
                                           content: Text(
-                                            'Could not ${demand == null ? 'post' : 'update'} demand: $error',
+                                            friendlyErrorMessage(
+                                              error,
+                                              fallback: demand == null
+                                                  ? 'The demand could not be published. Please try again.'
+                                                  : 'Your changes could not be saved. Please try again.',
+                                            ),
                                           ),
                                         ),
                                       );
@@ -589,7 +605,14 @@ class _BulkDemandsScreenState extends State<BulkDemandsScreen> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not open buyer chat: $error')),
+        SnackBar(
+          content: Text(
+            friendlyErrorMessage(
+              error,
+              fallback: 'The buyer chat could not be opened. Please try again.',
+            ),
+          ),
+        ),
       );
     }
   }

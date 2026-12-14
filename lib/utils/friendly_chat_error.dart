@@ -15,6 +15,14 @@ String friendlyChatErrorMessage(Object error) {
     return 'Unable to open this chat right now. Please try again.';
   }
 
-  if (error is StateError) return error.message;
+  if (error is StateError) {
+    final String message = error.message.toString().toLowerCase();
+    if (message.contains('internet') || message.contains('network')) {
+      return 'Check your internet connection and try again.';
+    }
+    if (message.contains('phone') || message.contains('session')) {
+      return 'Please sign in again before using chat.';
+    }
+  }
   return 'Unable to open this chat right now. Please try again.';
 }

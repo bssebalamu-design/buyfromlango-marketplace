@@ -7,6 +7,7 @@ import '../../models/product_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/market_provider.dart';
 import '../../utils/constants.dart';
+import '../../utils/friendly_error.dart';
 import '../../widgets/glass_container.dart';
 import '../../widgets/product_card.dart';
 import '../../widgets/scroll_edge_buttons.dart';
@@ -74,7 +75,12 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.toString());
+      setState(
+        () => _error = friendlyErrorMessage(
+          e,
+          fallback: 'Your listings could not be loaded. Please try again.',
+        ),
+      );
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -122,9 +128,62 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
       });
     } catch (error) {
       if (!mounted) return;
-      setState(() => _loadMoreError = error.toString());
+      setState(
+        () => _loadMoreError = friendlyErrorMessage(
+          error,
+          fallback: 'More listings could not be loaded. Please try again.',
+        ),
+      );
     } finally {
       if (mounted) setState(() => _loadingMore = false);
+    }
+  }
+
+  Future<void> _deleteListing(ProductModel product) async {
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete this listing?'),
+        content: const Text(
+          'It will be removed from the marketplace. This action cannot be undone.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.errorRed),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await Supabase.instance.client.rpc(
+        'delete_my_listing',
+        params: <String, dynamic>{'p_listing_id': product.id},
+      );
+      if (!mounted) return;
+      _myProducts.removeWhere((item) => item.id == product.id);
+      setState(() {});
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Listing deleted.')),
+      );
+    } catch (error) {
+      debugPrint('Could not delete listing: $error');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(friendlyErrorMessage(
+            error,
+            fallback: 'The listing could not be deleted. Please try again.',
+          )),
+        ),
+      );
     }
   }
 
@@ -215,20 +274,41 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                               Positioned(
                                 top: 8,
                                 right: 8,
-                                child: Material(
-                                  color: AppColors.white,
-                                  shape: const CircleBorder(),
-                                  elevation: 3,
-                                  child: IconButton(
-                                    tooltip: 'Edit listing',
-                                    visualDensity: VisualDensity.compact,
-                                    onPressed: () => _editListing(product),
-                                    icon: const Icon(
-                                      Icons.edit_outlined,
-                                      color: AppColors.deepForestGreen,
-                                      size: 19,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: <Widget>[
+                                    Material(
+                                      color: AppColors.white,
+                                      shape: const CircleBorder(),
+                                      elevation: 3,
+                                      child: IconButton(
+                                        tooltip: 'Delete listing',
+                                        visualDensity: VisualDensity.compact,
+                                        onPressed: () => _deleteListing(product),
+                                        icon: const Icon(
+                                          Icons.delete_outline,
+                                          color: AppColors.errorRed,
+                                          size: 19,
+                                        ),
+                                      ),
                                     ),
-                                  ),
+                                    const SizedBox(width: 6),
+                                    Material(
+                                      color: AppColors.white,
+                                      shape: const CircleBorder(),
+                                      elevation: 3,
+                                      child: IconButton(
+                                        tooltip: 'Edit listing',
+                                        visualDensity: VisualDensity.compact,
+                                        onPressed: () => _editListing(product),
+                                        icon: const Icon(
+                                          Icons.edit_outlined,
+                                          color: AppColors.deepForestGreen,
+                                          size: 19,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],

@@ -10,15 +10,6 @@ import '../../widgets/scroll_edge_buttons.dart';
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
 
-  static const List<_SponsorInfo> _sponsors = <_SponsorInfo>[
-    _SponsorInfo(
-      name: 'Spotlight Initiative',
-      description:
-          'A global initiative to eliminate violence against women and girls.',
-      assetPath: 'assets/partners/spotlight-initiative.png',
-    ),
-  ];
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -159,54 +150,6 @@ class AboutScreen extends StatelessWidget {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 20),
-                      Text(
-                        'Sponsors & Partners',
-                        style: GoogleFonts.poppins(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      ..._sponsors.map(
-                        (_SponsorInfo sponsor) => Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: GlassContainer(
-                            borderRadius: 22,
-                            padding: const EdgeInsets.all(16),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                _PartnerLogo(
-                                  assetPath: sponsor.assetPath,
-                                  semanticLabel: sponsor.name,
-                                ),
-                                const SizedBox(height: 12),
-                                Text(
-                                  sponsor.name,
-                                  textAlign: TextAlign.center,
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.textPrimary,
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  sponsor.description,
-                                  textAlign: TextAlign.center,
-                                  style: GoogleFonts.inter(
-                                    fontSize: 13,
-                                    height: 1.45,
-                                    color: AppColors.textSecondary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
                     ],
                   ),
                 ),
@@ -242,18 +185,6 @@ class _PartnerLogo extends StatelessWidget {
       ),
     );
   }
-}
-
-class _SponsorInfo {
-  const _SponsorInfo({
-    required this.name,
-    required this.description,
-    required this.assetPath,
-  });
-
-  final String name;
-  final String description;
-  final String assetPath;
 }
 
 class _AboutSlideshow extends StatefulWidget {

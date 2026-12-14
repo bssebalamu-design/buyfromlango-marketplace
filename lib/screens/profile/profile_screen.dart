@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -8,9 +10,9 @@ import '../../widgets/scroll_edge_buttons.dart';
 import '../../providers/auth_provider.dart';
 import '../about/about_screen.dart';
 import '../auth/sign_in_screen.dart';
-import '../auth/sign_up_screen.dart';
 import 'help_support_screen.dart';
 import 'my_listings_screen.dart';
+import '../market/marketplace_requests_screen.dart';
 import 'privacy_policy_screen.dart';
 import 'saved_items_screen.dart';
 import 'settings_screen.dart';
@@ -52,10 +54,11 @@ class ProfileScreen extends StatelessWidget {
                             ],
                           ),
                         ),
-                        child: const Icon(
-                          Icons.person,
-                          color: AppColors.primaryGreen,
-                          size: 36,
+                        child: _ProfileAvatar(
+                          avatarBase64: signedIn
+                              ? auth.user?.avatarBase64
+                              : null,
+                          radius: 36,
                         ),
                       ),
                       const SizedBox(width: 16),
@@ -127,6 +130,19 @@ class ProfileScreen extends StatelessWidget {
                           ),
                         ),
                       ),
+                      if (signedIn) ...[
+                        const Divider(color: AppColors.borderGreen, height: 1),
+                        _ProfileActionTile(
+                          icon: Icons.local_mall_outlined,
+                          title: 'Orders & Offers',
+                          subtitle: 'Review requests you send or receive',
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const MarketplaceRequestsScreen(),
+                            ),
+                          ),
+                        ),
+                      ],
                       const Divider(color: AppColors.borderGreen, height: 1),
                       _ProfileActionTile(
                         icon: Icons.favorite_border,
@@ -187,41 +203,62 @@ class ProfileScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
                 if (signedIn)
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: auth.isLoading
-                          ? null
-                          : () async {
-                              await context.read<AuthProvider>().signOut();
-                              if (!context.mounted) return;
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Signed out.')),
-                              );
-                            },
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.errorRed,
-                        side: const BorderSide(color: AppColors.errorRed),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      OutlinedButton.icon(
+                        onPressed: auth.isLoading
+                            ? null
+                            : () async {
+                                await context.read<AuthProvider>().signOut();
+                                if (!context.mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('Signed out.')),
+                                );
+                              },
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.errorRed,
+                          side: const BorderSide(color: AppColors.errorRed),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
+                        icon: const Icon(Icons.logout),
+                        label: Text(
+                          'Sign Out',
+                          style: GoogleFonts.inter(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 16,
+                          ),
                         ),
                       ),
-                      icon: auth.isLoading
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.logout),
-                      label: Text(
-                        'Sign Out',
-                        style: GoogleFonts.inter(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 16,
-                        ),
+                      const SizedBox(height: 10),
+                      OutlinedButton.icon(
+                        onPressed: auth.isLoading
+                            ? null
+                            : () => _confirmAccountAction(
+                                context,
+                                action: 'disable',
+                              ),
+                        icon: const Icon(Icons.pause_circle_outline),
+                        label: const Text('Disable account'),
                       ),
-                    ),
+                      const SizedBox(height: 10),
+                      TextButton.icon(
+                        onPressed: auth.isLoading
+                            ? null
+                            : () => _confirmAccountAction(
+                                context,
+                                action: 'delete',
+                              ),
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppColors.errorRed,
+                        ),
+                        icon: const Icon(Icons.delete_forever_outlined),
+                        label: const Text('Delete account permanently'),
+                      ),
+                    ],
                   )
                 else ...[
                   SizedBox(
@@ -244,36 +281,7 @@ class ProfileScreen extends StatelessWidget {
                       ),
                       icon: const Icon(Icons.login),
                       label: Text(
-                        'Sign In',
-                        style: GoogleFonts.inter(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 16,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const SignUpScreen(),
-                          ),
-                        );
-                      },
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.primaryGreen,
-                        side: const BorderSide(color: AppColors.primaryGreen),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                      ),
-                      icon: const Icon(Icons.person_add_alt_1),
-                      label: Text(
-                        'Create Account',
+                        'Sign In or Create Account',
                         style: GoogleFonts.inter(
                           fontWeight: FontWeight.w700,
                           fontSize: 16,
@@ -288,6 +296,78 @@ class ProfileScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _confirmAccountAction(
+    BuildContext context, {
+    required String action,
+  }) async {
+    final bool isDelete = action == 'delete';
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(
+          isDelete ? 'Delete account permanently?' : 'Disable account?',
+        ),
+        content: Text(
+          isDelete
+              ? 'Your account and profile will be permanently deleted. This cannot be undone.'
+              : 'You will not be able to sign in until an administrator restores the account.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.errorRed),
+            child: Text(isDelete ? 'Delete account' : 'Disable account'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    final bool success = await context.read<AuthProvider>().manageAccount(
+      action: action,
+    );
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          success
+              ? (isDelete
+                    ? 'Account deleted.'
+                    : 'Account disabled. Sign-out required.')
+              : context.read<AuthProvider>().errorMessage ??
+                    'We could not update your account. Please try again.',
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileAvatar extends StatelessWidget {
+  const _ProfileAvatar({required this.avatarBase64, required this.radius});
+
+  final String? avatarBase64;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    if (avatarBase64 == null || avatarBase64!.isEmpty) {
+      return Icon(Icons.person, color: AppColors.primaryGreen, size: radius);
+    }
+
+    try {
+      return CircleAvatar(
+        radius: radius,
+        backgroundImage: MemoryImage(base64Decode(avatarBase64!)),
+      );
+    } catch (_) {
+      return Icon(Icons.person, color: AppColors.primaryGreen, size: radius);
+    }
   }
 }
 

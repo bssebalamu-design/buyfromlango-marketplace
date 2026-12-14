@@ -9,3 +9,14 @@ entrypoint = "./functions/app-login/index.ts"
 # Specifies static files to be bundled with the function. Supports glob patterns.
 # For example, if you want to serve static HTML pages in your function:
 # static_files = [ "./functions/app-login/*.html" ]
+
+[functions.google-profile-setup]
+enabled = true
+verify_jwt = true
+entrypoint = "./functions/google-profile-setup/index.ts"
+
+[functions.pin-reset]
+enabled = true
+verify_jwt = false
+import_map = "./functions/pin-reset/deno.json"
+entrypoint = "./functions/pin-reset/index.ts"

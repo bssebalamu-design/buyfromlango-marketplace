@@ -1,11 +1,12 @@
 import 'dart:convert';
 import 'dart:async';
-import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../utils/friendly_error.dart';
 import '../utils/user_session.dart';
 
 class AppUser {
@@ -71,7 +72,15 @@ class AppUser {
 }
 
 class AuthProvider extends ChangeNotifier {
+  static const String _googleWebClientId =
+      '575687118389-fkuhtn1ulln0ta32oiqevev9nt4scukh.apps.googleusercontent.com';
+  static Future<void>? _googleSignInInitialization;
+
   AuthProvider() {
+    _authSubscription = _supabase.auth.onAuthStateChange.listen(
+      (AuthState state) =>
+          unawaited(_loadAuthenticatedProfile(state.session?.user)),
+    );
     _restoreSession();
   }
 
@@ -88,10 +97,15 @@ class AuthProvider extends ChangeNotifier {
   static const String _profileAvatarKeyPrefix = 'profile_avatar_';
 
   final SupabaseClient _supabase = Supabase.instance.client;
+  StreamSubscription<AuthState>? _authSubscription;
 
   AppUser? _user;
+  String _pendingGoogleName = '';
   bool _isLoading = false;
   bool _isInitializing = true;
+  bool _needsPhoneSetup = false;
+  bool _googleSignInPending = false;
+  bool _googleSignInCompleted = false;
   String? _errorMessage;
 
   AppUser? get user => _user;
@@ -99,8 +113,15 @@ class AuthProvider extends ChangeNotifier {
   AppUser? get appUser => _user;
   bool get isLoading => _isLoading;
   bool get isInitializing => _isInitializing;
+  bool get needsPhoneSetup => _needsPhoneSetup;
   String? get errorMessage => _errorMessage;
   bool get isSignedIn => _user != null;
+
+  bool consumeGoogleSignInCompleted() {
+    final bool completed = _googleSignInCompleted;
+    _googleSignInCompleted = false;
+    return completed;
+  }
 
   void recordActivity() {
     if (_user == null) return;
@@ -118,7 +139,200 @@ class AuthProvider extends ChangeNotifier {
   @override
   void dispose() {
     _inactivityTimer?.cancel();
+    _authSubscription?.cancel();
     super.dispose();
+  }
+
+  Future<bool> signInWithGoogle() async {
+    _googleSignInPending = true;
+    _googleSignInCompleted = false;
+    _setLoading(true);
+    try {
+      if (kIsWeb ||
+          (defaultTargetPlatform != TargetPlatform.android &&
+              defaultTargetPlatform != TargetPlatform.iOS)) {
+        final bool started = await _supabase.auth.signInWithOAuth(
+          OAuthProvider.google,
+        );
+        if (!started) _googleSignInPending = false;
+        _errorMessage = null;
+        return started;
+      }
+
+      await (_googleSignInInitialization ??= GoogleSignIn.instance.initialize(
+        serverClientId: _googleWebClientId,
+      ));
+      final GoogleSignInAccount googleUser = await GoogleSignIn.instance
+          .authenticate();
+      final String? idToken = googleUser.authentication.idToken;
+      if (idToken == null || idToken.isEmpty) {
+        throw const AuthException('Google did not return an ID token.');
+      }
+
+      await _supabase.auth.signInWithIdToken(
+        provider: OAuthProvider.google,
+        idToken: idToken,
+      );
+      _errorMessage = null;
+      return true;
+    } catch (error) {
+      _googleSignInPending = false;
+      debugPrint('Google sign-in failed: $error');
+      _errorMessage = error is AuthException
+          ? error.message
+          : 'Could not start Google sign-in. Please try again.';
+      return false;
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  Future<void> completeGoogleProfileSetup({
+    required String phone,
+    required String pin,
+  }) async {
+    final String normalizedPhone = normalizePhone(phone);
+    if (!RegExp(r'^\+\d{10,15}$').hasMatch(normalizedPhone)) {
+      throw const FormatException(
+        'Enter a valid phone number in international format.',
+      );
+    }
+    if (!RegExp(r'^\d{4}$').hasMatch(pin)) {
+      throw const FormatException('Choose a secret 4-digit PIN.');
+    }
+    _setLoading(true);
+    try {
+      final FunctionResponse response = await _supabase.functions.invoke(
+        'google-profile-setup',
+        body: <String, String>{'phone': normalizedPhone, 'pin': pin},
+      );
+      if (response.status != 200 || response.data is! Map) {
+        throw StateError('Could not complete account setup. Please try again.');
+      }
+
+      await _supabase.auth.refreshSession();
+      final User? authUser = _supabase.auth.currentUser;
+      if (authUser == null) {
+        throw const AuthException(
+          'Your session expired. Please sign in again.',
+        );
+      }
+      final Map<String, dynamic>? profile = await _supabase
+          .from(_usersTable)
+          .select('user_id, phone, name, location, role')
+          .eq('user_id', authUser.id)
+          .maybeSingle();
+      if (profile == null) {
+        throw StateError('Could not load the new account profile.');
+      }
+
+      final AppUser appUser = AppUser.fromRow(profile);
+      _user = appUser;
+      _needsPhoneSetup = false;
+      _pendingGoogleName = '';
+      await _persistSession(appUser);
+      _startInactivityTimer();
+      _errorMessage = null;
+    } catch (error) {
+      debugPrint('Google account setup failed: $error');
+      if (error is AuthException) {
+        _errorMessage = error.message;
+      } else if (error is FormatException) {
+        _errorMessage = error.message;
+      } else if (error is PostgrestException) {
+        _errorMessage = _friendlyDbMessage(error);
+      } else if (error is FunctionException) {
+        _errorMessage =
+            error.details?.toString() ?? 'Could not complete account setup.';
+      } else if (error is StateError) {
+        _errorMessage = error.message;
+      } else {
+        _errorMessage = 'Could not complete account setup. Please try again.';
+      }
+      rethrow;
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  String get pendingGoogleName => _pendingGoogleName;
+
+  Future<void> _loadAuthenticatedProfile(User? authUser) async {
+    if (authUser == null) {
+      if (_user != null || _needsPhoneSetup) {
+        _user = null;
+        _needsPhoneSetup = false;
+        _pendingGoogleName = '';
+        _inactivityTimer?.cancel();
+        unawaited(_clearSession());
+        notifyListeners();
+      }
+      return;
+    }
+
+    try {
+      final Map<String, dynamic>? profile = await _supabase
+          .from(_usersTable)
+          .select('user_id, phone, name, location, role')
+          .eq('user_id', authUser.id)
+          .maybeSingle();
+      if (profile != null) {
+        final String verifiedPhone = authUser.phone ?? '';
+        final AppUser appUser = AppUser.fromRow(profile);
+        if (verifiedPhone.isNotEmpty &&
+            authUser.phoneConfirmedAt != null &&
+            normalizePhone(verifiedPhone) == normalizePhone(appUser.phone)) {
+          _user = appUser;
+          _needsPhoneSetup = false;
+          _pendingGoogleName = '';
+          await _persistSession(appUser);
+          _startInactivityTimer();
+          if (_googleSignInPending) {
+            _googleSignInCompleted = true;
+            _googleSignInPending = false;
+          }
+        } else if (_isGoogleUser(authUser)) {
+          _user = null;
+          _needsPhoneSetup = true;
+          _pendingGoogleName = _googleDisplayName(authUser);
+          _googleSignInPending = false;
+        } else {
+          _user = null;
+          _needsPhoneSetup = false;
+          _pendingGoogleName = '';
+          _googleSignInPending = false;
+        }
+      } else if (_isGoogleUser(authUser)) {
+        _user = null;
+        _needsPhoneSetup = true;
+        _pendingGoogleName = _googleDisplayName(authUser);
+        _googleSignInPending = false;
+      } else {
+        _user = null;
+        _needsPhoneSetup = false;
+        _pendingGoogleName = '';
+        _googleSignInPending = false;
+      }
+    } catch (error) {
+      debugPrint('Could not load the authenticated profile: $error');
+      _googleSignInPending = false;
+    } finally {
+      _isInitializing = false;
+      notifyListeners();
+    }
+  }
+
+  bool _isGoogleUser(User authUser) {
+    return authUser.appMetadata['provider'] == 'google' ||
+        (authUser.identities?.any(
+              (UserIdentity identity) => identity.provider == 'google',
+            ) ??
+            false);
+  }
+
+  String _googleDisplayName(User authUser) {
+    final Map<String, dynamic> metadata = authUser.userMetadata ?? {};
+    return (metadata['full_name'] ?? metadata['name'] ?? '').toString().trim();
   }
 
   String get displayName {
@@ -150,9 +364,66 @@ class AuthProvider extends ChangeNotifier {
       await loginWithPin(phone, pin);
       return true;
     } catch (error) {
-      _errorMessage ??= 'Could not complete login: $error';
+      _errorMessage ??= friendlyErrorMessage(
+        error,
+        fallback:
+            'We could not sign you in. Please check your details and try again.',
+      );
       notifyListeners();
       return false;
+    }
+  }
+
+  Future<void> requestPinResetCode({required String email}) async {
+    final String normalizedEmail = email.trim().toLowerCase();
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(normalizedEmail)) {
+      throw const FormatException('Enter a valid email address.');
+    }
+
+    _setLoading(true);
+    try {
+      await _supabase.auth.signInWithOtp(
+        email: normalizedEmail,
+        shouldCreateUser: false,
+      );
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  Future<void> resetPinWithCode({
+    required String email,
+    required String code,
+    required String pin,
+  }) async {
+    final String normalizedEmail = email.trim().toLowerCase();
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(normalizedEmail)) {
+      throw const FormatException('Enter a valid email address.');
+    }
+    if (!RegExp(r'^\d{6}$').hasMatch(code)) {
+      throw const FormatException('Enter the 6-digit verification code.');
+    }
+    if (!RegExp(r'^\d{4}$').hasMatch(pin)) {
+      throw const FormatException('Choose a new 4-digit PIN.');
+    }
+
+    _setLoading(true);
+    try {
+      final FunctionResponse response = await _supabase.functions.invoke(
+        'pin-reset',
+        body: <String, String>{
+          'email': normalizedEmail,
+          'code': code,
+          'pin': pin,
+        },
+      );
+      if (response.status != 200 || response.data is! Map) {
+        throw StateError(
+          'Could not reset your PIN. Check the code and try again.',
+        );
+      }
+    } finally {
+      _setLoading(false);
     }
   }
 
@@ -413,6 +684,36 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  Future<bool> manageAccount({required String action}) async {
+    if (action != 'disable' && action != 'delete') return false;
+    _setLoading(true);
+    try {
+      final FunctionResponse response = await _supabase.functions.invoke(
+        'account-management',
+        body: <String, String>{'action': action},
+      );
+      if (response.status != 200) {
+        throw StateError(
+          action == 'disable'
+              ? 'We could not disable your account. Please try again.'
+              : 'We could not delete your account. Please try again.',
+        );
+      }
+      await signOut();
+      _errorMessage = null;
+      return true;
+    } catch (error) {
+      debugPrint('Account management failed: $error');
+      _errorMessage = friendlyErrorMessage(
+        error,
+        fallback: 'We could not update your account. Please try again.',
+      );
+      return false;
+    } finally {
+      _setLoading(false);
+    }
+  }
+
   Future<bool> updateProfile({
     required String name,
     String? location,
@@ -479,7 +780,10 @@ class AuthProvider extends ChangeNotifier {
       _setLoading(false);
       return true;
     } catch (e) {
-      _errorMessage = 'Could not update profile: $e';
+      _errorMessage = friendlyErrorMessage(
+        e,
+        fallback: 'We could not update your profile. Please try again.',
+      );
       _setLoading(false);
       return false;
     }

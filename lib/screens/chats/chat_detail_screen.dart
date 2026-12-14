@@ -15,6 +15,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../models/remote_chat_model.dart';
 import '../../services/remote_chat_repository.dart';
 import '../../utils/constants.dart';
+import '../../utils/friendly_error.dart';
 import '../../widgets/scroll_edge_buttons.dart';
 
 class ChatDetailScreen extends StatefulWidget {
@@ -86,8 +87,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       _error = null;
     });
     try {
-      final RemoteChatConversation conversation =
-          await _repository.loadConversation(widget.conversationId);
+      final RemoteChatConversation conversation = await _repository
+          .loadConversation(widget.conversationId);
       final List<RemoteChatMessage> messages = await _repository.loadMessages(
         widget.conversationId,
         limit: _messagePageSize,
@@ -100,14 +101,19 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         _hasMoreMessages = messages.length == _messagePageSize;
         _loading = false;
       });
-      _channel ??=
-          _repository.watchMessages(widget.conversationId, _refreshMessages);
+      _channel ??= _repository.watchMessages(
+        widget.conversationId,
+        _refreshMessages,
+      );
       _scrollToLatest();
     } catch (error) {
       debugPrint('Could not open private conversation: $error');
       if (!mounted) return;
       setState(() {
-        _error = error.toString();
+        _error = friendlyErrorMessage(
+          error,
+          fallback: 'This conversation could not be opened. Please try again.',
+        );
         _loading = false;
       });
     }
@@ -152,13 +158,20 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       setState(() {
         _messages = <RemoteChatMessage>[
           ..._messages,
-          ...older.where((RemoteChatMessage message) => existing.add(message.id)),
+          ...older.where(
+            (RemoteChatMessage message) => existing.add(message.id),
+          ),
         ];
         _hasMoreMessages = older.length == _messagePageSize;
       });
     } catch (error) {
       if (!mounted) return;
-      setState(() => _loadOlderError = error.toString());
+      setState(
+        () => _loadOlderError = friendlyErrorMessage(
+          error,
+          fallback: 'Earlier messages could not be loaded. Please try again.',
+        ),
+      );
       debugPrint('Could not load older messages: $error');
     } finally {
       if (mounted) setState(() => _loadingOlder = false);
@@ -226,7 +239,12 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() => _saving = false);
-      _showMessage('Could not send this message: $error');
+      _showMessage(
+        friendlyErrorMessage(
+          error,
+          fallback: 'Your message could not be sent. Please try again.',
+        ),
+      );
     }
   }
 
@@ -241,15 +259,35 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               _attachmentOption(
-                  context, 'Take a photo', Icons.photo_camera_outlined, 'camera'),
+                context,
+                'Take a photo',
+                Icons.photo_camera_outlined,
+                'camera',
+              ),
               _attachmentOption(
-                  context, 'Choose a photo', Icons.image_outlined, 'photo'),
+                context,
+                'Choose a photo',
+                Icons.image_outlined,
+                'photo',
+              ),
               _attachmentOption(
-                  context, 'Video clip', Icons.movie_outlined, 'video'),
-              _attachmentOption(context, 'Short video note',
-                  Icons.video_camera_back_outlined, 'video_note'),
+                context,
+                'Video clip',
+                Icons.movie_outlined,
+                'video',
+              ),
               _attachmentOption(
-                  context, 'Audio file', Icons.audiotrack, 'audio'),
+                context,
+                'Short video note',
+                Icons.video_camera_back_outlined,
+                'video_note',
+              ),
+              _attachmentOption(
+                context,
+                'Audio file',
+                Icons.audiotrack,
+                'audio',
+              ),
             ],
           ),
         ),
@@ -276,7 +314,11 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   }
 
   Widget _attachmentOption(
-      BuildContext sheetContext, String label, IconData icon, String value) {
+    BuildContext sheetContext,
+    String label,
+    IconData icon,
+    String value,
+  ) {
     return ListTile(
       leading: Icon(icon, color: AppColors.primaryGreen),
       title: Text(label, style: const TextStyle(color: Colors.white)),
@@ -286,13 +328,23 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
 
   Future<void> _pickImage(ImageSource source) async {
     try {
-      final XFile? file =
-          await _imagePicker.pickImage(source: source, imageQuality: 82);
+      final XFile? file = await _imagePicker.pickImage(
+        source: source,
+        imageQuality: 82,
+      );
       if (file == null) return;
       await _sendAttachment(
-          kind: 'photo', fileName: file.name, bytes: await file.readAsBytes());
+        kind: 'photo',
+        fileName: file.name,
+        bytes: await file.readAsBytes(),
+      );
     } catch (error) {
-      _showMessage('Could not attach the photo: $error');
+      _showMessage(
+        friendlyErrorMessage(
+          error,
+          fallback: 'The photo could not be added. Please try again.',
+        ),
+      );
     }
   }
 
@@ -304,22 +356,31 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       );
       if (file == null) return;
       await _sendAttachment(
-          kind: videoNote ? 'video_note' : 'video',
-          fileName: file.name,
-          bytes: await file.readAsBytes());
+        kind: videoNote ? 'video_note' : 'video',
+        fileName: file.name,
+        bytes: await file.readAsBytes(),
+      );
     } catch (error) {
-      _showMessage('Could not attach the video: $error');
+      _showMessage(
+        friendlyErrorMessage(
+          error,
+          fallback: 'The video could not be added. Please try again.',
+        ),
+      );
     }
   }
 
   Future<void> _pickAudio() async {
     try {
       // FIXED: Used FilePicker.platform.pickFiles
-      final FilePickerResult? result =
-          await FilePicker.platform.pickFiles(type: FileType.audio, withData: true);
+      final FilePickerResult? result = await FilePicker.platform.pickFiles(
+        type: FileType.audio,
+        withData: true,
+      );
       final PlatformFile? file = result?.files.singleOrNull;
       if (file == null) return;
-      final Uint8List? bytes = file.bytes ??
+      final Uint8List? bytes =
+          file.bytes ??
           (file.path == null ? null : await File(file.path!).readAsBytes());
       if (bytes == null) {
         _showMessage('This audio file is not available on the device.');
@@ -327,7 +388,12 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       }
       await _sendAttachment(kind: 'audio', fileName: file.name, bytes: bytes);
     } catch (error) {
-      _showMessage('Could not attach the audio: $error');
+      _showMessage(
+        friendlyErrorMessage(
+          error,
+          fallback: 'The audio file could not be added. Please try again.',
+        ),
+      );
     }
   }
 
@@ -355,7 +421,12 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() => _saving = false);
-      _showMessage('Could not send the attachment: $error');
+      _showMessage(
+        friendlyErrorMessage(
+          error,
+          fallback: 'The attachment could not be sent. Please try again.',
+        ),
+      );
     }
   }
 
@@ -367,12 +438,18 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         setState(() => _recording = false);
         if (path == null) return;
         await _sendAttachment(
-            kind: 'audio_note',
-            fileName: 'voice_note.m4a',
-            bytes: await File(path).readAsBytes());
+          kind: 'audio_note',
+          fileName: 'voice_note.m4a',
+          bytes: await File(path).readAsBytes(),
+        );
       } catch (error) {
         if (mounted) setState(() => _recording = false);
-        _showMessage('Could not finish the voice note: $error');
+        _showMessage(
+          friendlyErrorMessage(
+            error,
+            fallback: 'The voice note could not be sent. Please try again.',
+          ),
+        );
       }
       return;
     }
@@ -380,17 +457,26 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     try {
       if (!await _recorder.hasPermission()) {
         _showMessage(
-            'Microphone permission is required to record a voice note.');
+          'Microphone permission is required to record a voice note.',
+        );
         return;
       }
       final Directory directory = await getApplicationDocumentsDirectory();
       final String path =
           '${directory.path}${Platform.pathSeparator}voice_note_${DateTime.now().millisecondsSinceEpoch}.m4a';
       await _recorder.start(
-          const RecordConfig(encoder: AudioEncoder.aacLc), path: path);
+        const RecordConfig(encoder: AudioEncoder.aacLc),
+        path: path,
+      );
       if (mounted) setState(() => _recording = true);
     } catch (error) {
-      _showMessage('Could not start recording: $error');
+      _showMessage(
+        friendlyErrorMessage(
+          error,
+          fallback:
+              'Recording could not start. Check your microphone and try again.',
+        ),
+      );
     }
   }
 
@@ -406,12 +492,24 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
           children: [
             _attachmentOption(context, 'Reply', Icons.reply, 'reply'),
             _attachmentOption(
-                context, 'React', Icons.add_reaction_outlined, 'react'),
+              context,
+              'React',
+              Icons.add_reaction_outlined,
+              'react',
+            ),
             _attachmentOption(
-                context, 'Forward', Icons.forward_outlined, 'forward'),
+              context,
+              'Forward',
+              Icons.forward_outlined,
+              'forward',
+            ),
             if (mine)
               _attachmentOption(
-                  context, 'Delete for everyone', Icons.delete_outline, 'delete'),
+                context,
+                'Delete for everyone',
+                Icons.delete_outline,
+                'delete',
+              ),
           ],
         ),
       ),
@@ -444,11 +542,13 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
           child: Wrap(
             alignment: WrapAlignment.spaceEvenly,
             children: reactions
-                .map((String emoji) => IconButton(
-                      tooltip: emoji,
-                      onPressed: () => Navigator.pop(context, emoji),
-                      icon: Text(emoji, style: const TextStyle(fontSize: 28)),
-                    ))
+                .map(
+                  (String emoji) => IconButton(
+                    tooltip: emoji,
+                    onPressed: () => Navigator.pop(context, emoji),
+                    icon: Text(emoji, style: const TextStyle(fontSize: 28)),
+                  ),
+                )
                 .toList(),
           ),
         ),
@@ -459,17 +559,24 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       await _repository.setReaction(message.id, reaction);
       await _refreshMessages();
     } catch (error) {
-      _showMessage('Could not react to this message: $error');
+      _showMessage(
+        friendlyErrorMessage(
+          error,
+          fallback: 'The reaction could not be added. Please try again.',
+        ),
+      );
     }
   }
 
   Future<void> _forwardMessage(RemoteChatMessage message) async {
     try {
-      final List<RemoteChatConversation> conversations =
-          await _repository.loadInbox();
+      final List<RemoteChatConversation> conversations = await _repository
+          .loadInbox();
       final List<RemoteChatConversation> targets = conversations
-          .where((RemoteChatConversation item) =>
-              item.id != widget.conversationId && !item.hidden)
+          .where(
+            (RemoteChatConversation item) =>
+                item.id != widget.conversationId && !item.hidden,
+          )
           .toList();
       if (!mounted) return;
       if (targets.isEmpty) {
@@ -478,22 +585,25 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       }
       final RemoteChatConversation? target =
           await showDialog<RemoteChatConversation>(
-        context: context,
-        builder: (BuildContext context) => SimpleDialog(
-          title: const Text('Forward to'),
-          children: targets
-              .map((RemoteChatConversation item) => SimpleDialogOption(
-                    onPressed: () => Navigator.pop(context, item),
-                    child: Text(item.title),
-                  ))
-              .toList(),
-        ),
-      );
+            context: context,
+            builder: (BuildContext context) => SimpleDialog(
+              title: const Text('Forward to'),
+              children: targets
+                  .map(
+                    (RemoteChatConversation item) => SimpleDialogOption(
+                      onPressed: () => Navigator.pop(context, item),
+                      child: Text(item.title),
+                    ),
+                  )
+                  .toList(),
+            ),
+          );
       if (target == null || !mounted) return;
 
       if (message.storagePath != null) {
-        final Uint8List bytes =
-            await _repository.downloadMedia(message.storagePath!);
+        final Uint8List bytes = await _repository.downloadMedia(
+          message.storagePath!,
+        );
         await _repository.sendAttachment(
           conversationId: target.id,
           kind: message.kind,
@@ -508,23 +618,31 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       }
       _showMessage('Message forwarded to ${target.title}.');
     } catch (error) {
-      _showMessage('Could not forward this message: $error');
+      _showMessage(
+        friendlyErrorMessage(
+          error,
+          fallback: 'The message could not be forwarded. Please try again.',
+        ),
+      );
     }
   }
 
   Future<void> _deleteMessage(RemoteChatMessage message) async {
-    final bool confirmed = await showDialog<bool>(
+    final bool confirmed =
+        await showDialog<bool>(
           context: context,
           builder: (BuildContext context) => AlertDialog(
             title: const Text('Delete this message?'),
             content: const Text('It will be removed for both participants.'),
             actions: [
               TextButton(
-                  onPressed: () => Navigator.pop(context, false),
-                  child: const Text('Cancel')),
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancel'),
+              ),
               FilledButton(
-                  onPressed: () => Navigator.pop(context, true),
-                  child: const Text('Delete')),
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Delete'),
+              ),
             ],
           ),
         ) ??
@@ -534,7 +652,12 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       await _repository.deleteMessage(message.id);
       await _refreshMessages();
     } catch (error) {
-      _showMessage('Could not delete this message: $error');
+      _showMessage(
+        friendlyErrorMessage(
+          error,
+          fallback: 'The message could not be deleted. Please try again.',
+        ),
+      );
     }
   }
 
@@ -551,19 +674,27 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         await _audioPlayer.play(UrlSource(url));
         return;
       }
-      final bool opened =
-          await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+      final bool opened = await launchUrl(
+        Uri.parse(url),
+        mode: LaunchMode.externalApplication,
+      );
       if (!opened) _showMessage('No app could open this attachment.');
     } catch (error) {
-      _showMessage('Could not open this attachment: $error');
+      _showMessage(
+        friendlyErrorMessage(
+          error,
+          fallback: 'The attachment could not be opened. Please try again.',
+        ),
+      );
     }
   }
 
   Future<void> _editTag() async {
     final RemoteChatConversation? conversation = _conversation;
     if (conversation == null) return;
-    final TextEditingController controller =
-        TextEditingController(text: conversation.tag ?? '');
+    final TextEditingController controller = TextEditingController(
+      text: conversation.tag ?? '',
+    );
     final String? tag = await showDialog<String>(
       context: context,
       builder: (BuildContext context) => AlertDialog(
@@ -575,11 +706,13 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel')),
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
-              onPressed: () => Navigator.pop(context, controller.text.trim()),
-              child: const Text('Save')),
+            onPressed: () => Navigator.pop(context, controller.text.trim()),
+            child: const Text('Save'),
+          ),
         ],
       ),
     );
@@ -605,7 +738,13 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         );
       });
     } catch (error) {
-      _showMessage('Could not label conversation: $error');
+      _showMessage(
+        friendlyErrorMessage(
+          error,
+          fallback:
+              'The conversation label could not be saved. Please try again.',
+        ),
+      );
     }
   }
 
@@ -619,7 +758,12 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       );
       await _loadConversation();
     } catch (error) {
-      _showMessage('Could not update conversation: $error');
+      _showMessage(
+        friendlyErrorMessage(
+          error,
+          fallback: 'The conversation could not be updated. Please try again.',
+        ),
+      );
     }
   }
 
@@ -633,20 +777,20 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         child: _loading
             ? const Center(child: CircularProgressIndicator())
             : _error != null || conversation == null
-                ? _buildLoadError()
-                : Column(
-                    children: [
-                      _buildHeader(conversation),
-                      Expanded(
-                        child: _messages.isEmpty
-                            ? _buildEmptyMessages()
-                            : ScrollEdgeButtons(
-                                controller: _scrollController,
-                                reverse: true,
-                                bottomOffset: 8,
-                                child: NotificationListener<ScrollNotification>(
-                                  onNotification:
-                                      (ScrollNotification notification) {
+            ? _buildLoadError()
+            : Column(
+                children: [
+                  _buildHeader(conversation),
+                  Expanded(
+                    child: _messages.isEmpty
+                        ? _buildEmptyMessages()
+                        : ScrollEdgeButtons(
+                            controller: _scrollController,
+                            reverse: true,
+                            bottomOffset: 8,
+                            child: NotificationListener<ScrollNotification>(
+                              onNotification:
+                                  (ScrollNotification notification) {
                                     if (notification.metrics.axis ==
                                             Axis.vertical &&
                                         notification.metrics.extentAfter <
@@ -655,46 +799,51 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                                     }
                                     return false;
                                   },
-                                  child: ListView.builder(
-                                    controller: _scrollController,
-                                    reverse: true,
-                                    padding: const EdgeInsets.fromLTRB(
-                                        14, 8, 14, 14),
-                                    itemCount: _messages.length +
-                                        (_hasMoreMessages ||
-                                                _loadOlderError != null
-                                            ? 1
-                                            : 0),
-                                    itemBuilder:
-                                        (BuildContext context, int index) {
-                                      if (index == _messages.length) {
-                                        if (_loadingOlder) {
-                                          return const Padding(
-                                            padding: EdgeInsets.all(14),
-                                            child: Center(
-                                                child:
-                                                    CircularProgressIndicator()),
-                                          );
-                                        }
-                                        return Center(
-                                          child: TextButton(
-                                            onPressed: _loadOlderMessages,
-                                            child: Text(_loadOlderError == null
-                                                ? 'Load older messages'
-                                                : 'Retry loading messages'),
-                                          ),
-                                        );
-                                      }
-                                      return _buildMessage(_messages[index]);
-                                    },
-                                  ),
+                              child: ListView.builder(
+                                controller: _scrollController,
+                                reverse: true,
+                                padding: const EdgeInsets.fromLTRB(
+                                  14,
+                                  8,
+                                  14,
+                                  14,
                                 ),
+                                itemCount:
+                                    _messages.length +
+                                    (_hasMoreMessages || _loadOlderError != null
+                                        ? 1
+                                        : 0),
+                                itemBuilder: (BuildContext context, int index) {
+                                  if (index == _messages.length) {
+                                    if (_loadingOlder) {
+                                      return const Padding(
+                                        padding: EdgeInsets.all(14),
+                                        child: Center(
+                                          child: CircularProgressIndicator(),
+                                        ),
+                                      );
+                                    }
+                                    return Center(
+                                      child: TextButton(
+                                        onPressed: _loadOlderMessages,
+                                        child: Text(
+                                          _loadOlderError == null
+                                              ? 'Load older messages'
+                                              : 'Retry loading messages',
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                  return _buildMessage(_messages[index]);
+                                },
                               ),
-                      ),
-                      if (_saving) const LinearProgressIndicator(minHeight: 2),
-                      _buildComposer(),
-                    ],
+                            ),
+                          ),
                   ),
+                  if (_saving) const LinearProgressIndicator(minHeight: 2),
+                  _buildComposer(),
+                ],
+              ),
       ),
     );
   }
@@ -715,8 +864,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
           ),
           CircleAvatar(
             backgroundColor: AppColors.primaryGreen.withValues(alpha: 0.15),
-            child: const Icon(Icons.forum_outlined,
-                color: AppColors.primaryGreen),
+            child: const Icon(
+              Icons.forum_outlined,
+              color: AppColors.primaryGreen,
+            ),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -737,10 +888,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                   widget.subtitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
-                    color: Colors.black54,
-                    fontSize: 11,
-                  ),
+                  style: GoogleFonts.inter(color: Colors.black54, fontSize: 11),
                 ),
                 if (conversation.tag != null)
                   Text(
@@ -761,10 +909,13 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
             },
             itemBuilder: (_) => <PopupMenuEntry<String>>[
               const PopupMenuItem<String>(
-                  value: 'tag', child: Text('Edit label')),
+                value: 'tag',
+                child: Text('Edit label'),
+              ),
               PopupMenuItem<String>(
-                  value: 'archive',
-                  child: Text(conversation.archived ? 'Restore' : 'Archive')),
+                value: 'archive',
+                child: Text(conversation.archived ? 'Restore' : 'Archive'),
+              ),
             ],
           ),
         ],
@@ -794,9 +945,14 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
           children: [
             const Icon(Icons.error_outline, color: Colors.redAccent),
             const SizedBox(height: 8),
-            Text('Could not open this conversation.',
-                style: GoogleFonts.poppins(color: Colors.black87)),
-            TextButton(onPressed: _loadConversation, child: const Text('Retry')),
+            Text(
+              'Could not open this conversation.',
+              style: GoogleFonts.poppins(color: Colors.black87),
+            ),
+            TextButton(
+              onPressed: _loadConversation,
+              child: const Text('Retry'),
+            ),
           ],
         ),
       ),
@@ -814,7 +970,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         onLongPress: () => _showMessageActions(message),
         child: Container(
           constraints: BoxConstraints(
-              maxWidth: MediaQuery.sizeOf(context).width * 0.78),
+            maxWidth: MediaQuery.sizeOf(context).width * 0.78,
+          ),
           margin: const EdgeInsets.symmetric(vertical: 4),
           padding: const EdgeInsets.fromLTRB(12, 9, 12, 7),
           decoration: BoxDecoration(
@@ -843,21 +1000,24 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                   padding: const EdgeInsets.only(left: 8),
                   decoration: const BoxDecoration(
                     border: Border(
-                        left: BorderSide(
-                            color: AppColors.primaryGreen, width: 3)),
+                      left: BorderSide(color: AppColors.primaryGreen, width: 3),
+                    ),
                   ),
                   child: Text(
                     message.replyText!,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style:
-                        GoogleFonts.inter(color: Colors.black54, fontSize: 11),
+                    style: GoogleFonts.inter(
+                      color: Colors.black54,
+                      fontSize: 11,
+                    ),
                   ),
                 ),
               if (message.kind == 'text')
-                Text(message.body,
-                    style:
-                        GoogleFonts.inter(color: Colors.black87, fontSize: 14))
+                Text(
+                  message.body,
+                  style: GoogleFonts.inter(color: Colors.black87, fontSize: 14),
+                )
               else
                 _buildAttachmentMessage(message),
               const SizedBox(height: 4),
@@ -866,12 +1026,17 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                 children: [
                   Text(
                     TimeOfDay.fromDateTime(message.createdAt).format(context),
-                    style:
-                        GoogleFonts.inter(color: Colors.black45, fontSize: 9),
+                    style: GoogleFonts.inter(
+                      color: Colors.black45,
+                      fontSize: 9,
+                    ),
                   ),
                   if (message.reaction != null) ...[
                     const SizedBox(width: 6),
-                    Text(message.reaction!, style: const TextStyle(fontSize: 13)),
+                    Text(
+                      message.reaction!,
+                      style: const TextStyle(fontSize: 13),
+                    ),
                   ],
                 ],
               ),
@@ -907,8 +1072,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                 height: 160,
                 fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) => const Icon(
-                    Icons.broken_image_outlined,
-                    color: Colors.black45),
+                  Icons.broken_image_outlined,
+                  color: Colors.black45,
+                ),
               ),
             ),
           );
@@ -937,16 +1103,21 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(label,
-                      style: GoogleFonts.inter(
-                          color: Colors.black87,
-                          fontWeight: FontWeight.w600)),
+                  Text(
+                    label,
+                    style: GoogleFonts.inter(
+                      color: Colors.black87,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                   Text(
                     message.body,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style:
-                        GoogleFonts.inter(color: Colors.black54, fontSize: 11),
+                    style: GoogleFonts.inter(
+                      color: Colors.black54,
+                      fontSize: 11,
+                    ),
                   ),
                 ],
               ),
@@ -967,7 +1138,11 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
 
     return Container(
       padding: EdgeInsets.fromLTRB(
-          10, 8, 10, 8 + MediaQuery.paddingOf(context).bottom),
+        10,
+        8,
+        10,
+        8 + MediaQuery.paddingOf(context).bottom,
+      ),
       decoration: const BoxDecoration(
         color: Color(0xFFF0F0F0),
         border: Border(top: BorderSide(color: Color(0xFFE0E0E0))),
@@ -980,8 +1155,11 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
               padding: const EdgeInsets.only(bottom: 6),
               child: Row(
                 children: [
-                  const Icon(Icons.reply,
-                      size: 16, color: AppColors.primaryGreen),
+                  const Icon(
+                    Icons.reply,
+                    size: 16,
+                    color: AppColors.primaryGreen,
+                  ),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Row(
@@ -1000,22 +1178,28 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                               future: _signedUrlRequests.putIfAbsent(
                                 replyingTo.storagePath!,
                                 () => _repository.signedMediaUrl(
-                                    replyingTo.storagePath!),
+                                  replyingTo.storagePath!,
+                                ),
                               ),
                               builder: (context, snapshot) {
                                 if (snapshot.hasData) {
                                   return ClipRRect(
                                     borderRadius: BorderRadius.circular(4),
-                                    child: Image.network(snapshot.data!,
-                                        fit: BoxFit.cover),
+                                    child: Image.network(
+                                      snapshot.data!,
+                                      fit: BoxFit.cover,
+                                    ),
                                   );
                                 }
                                 return const Center(
-                                    child: SizedBox(
-                                        width: 12,
-                                        height: 12,
-                                        child: CircularProgressIndicator(
-                                            strokeWidth: 2)));
+                                  child: SizedBox(
+                                    width: 12,
+                                    height: 12,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  ),
+                                );
                               },
                             ),
                           )
@@ -1026,8 +1210,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                               replyingTo.kind.contains('video')
                                   ? Icons.videocam
                                   : replyingTo.kind.contains('audio')
-                                      ? Icons.mic
-                                      : Icons.insert_drive_file,
+                                  ? Icons.mic
+                                  : Icons.insert_drive_file,
                               size: 18,
                               color: Colors.black54,
                             ),
@@ -1037,12 +1221,14 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                             replyingTo.kind == 'text'
                                 ? replyingTo.body
                                 : (replyingTo.kind == 'photo'
-                                    ? 'Photo'
-                                    : 'Attachment'),
+                                      ? 'Photo'
+                                      : 'Attachment'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.inter(
-                                color: Colors.black54, fontSize: 11),
+                              color: Colors.black54,
+                              fontSize: 11,
+                            ),
                           ),
                         ),
                       ],
@@ -1052,8 +1238,11 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                     tooltip: 'Cancel reply',
                     visualDensity: VisualDensity.compact,
                     onPressed: () => setState(() => _replyingTo = null),
-                    icon:
-                        const Icon(Icons.close, size: 18, color: Colors.black54),
+                    icon: const Icon(
+                      Icons.close,
+                      size: 18,
+                      color: Colors.black54,
+                    ),
                   ),
                 ],
               ),
@@ -1084,14 +1273,18 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
               IconButton(
                 tooltip: 'Add emoji',
                 onPressed: _chooseEmoji,
-                icon: const Icon(Icons.emoji_emotions_outlined,
-                    color: AppColors.primaryGreen),
+                icon: const Icon(
+                  Icons.emoji_emotions_outlined,
+                  color: AppColors.primaryGreen,
+                ),
               ),
               IconButton(
                 tooltip: 'Attach media',
                 onPressed: _saving ? null : _chooseAttachment,
-                icon: const Icon(Icons.add_circle_outline,
-                    color: AppColors.primaryGreen),
+                icon: const Icon(
+                  Icons.add_circle_outline,
+                  color: AppColors.primaryGreen,
+                ),
               ),
               Expanded(
                 child: TextField(
@@ -1100,24 +1293,28 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                   maxLines: 4,
                   textCapitalization: TextCapitalization.sentences,
                   cursorColor: AppColors.primaryGreen,
-                  style:
-                      GoogleFonts.inter(color: Colors.black87, fontSize: 14),
+                  style: GoogleFonts.inter(color: Colors.black87, fontSize: 14),
                   decoration: InputDecoration(
                     hintText: 'Write a note',
-                    hintStyle:
-                        GoogleFonts.inter(color: Colors.black45, fontSize: 14),
+                    hintStyle: GoogleFonts.inter(
+                      color: Colors.black45,
+                      fontSize: 14,
+                    ),
                     filled: true,
                     fillColor: Colors.white,
                     contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 10),
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(22),
                       borderSide: const BorderSide(color: Color(0xFFDDDDDD)),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(22),
-                      borderSide:
-                          const BorderSide(color: AppColors.primaryGreen),
+                      borderSide: const BorderSide(
+                        color: AppColors.primaryGreen,
+                      ),
                     ),
                   ),
                   onSubmitted: (_) => _sendText(),
@@ -1182,7 +1379,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                   backgroundColor: Colors.white,
                   side: const BorderSide(color: Color(0xFFDDDDDD)),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(18)),
+                    borderRadius: BorderRadius.circular(18),
+                  ),
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   visualDensity: VisualDensity.compact,
                 );
@@ -1220,11 +1418,13 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
             spacing: 8,
             runSpacing: 8,
             children: emojis
-                .map((String item) => IconButton(
-                      tooltip: item,
-                      onPressed: () => Navigator.pop(context, item),
-                      icon: Text(item, style: const TextStyle(fontSize: 25)),
-                    ))
+                .map(
+                  (String item) => IconButton(
+                    tooltip: item,
+                    onPressed: () => Navigator.pop(context, item),
+                    icon: Text(item, style: const TextStyle(fontSize: 25)),
+                  ),
+                )
                 .toList(),
           ),
         ),
@@ -1232,8 +1432,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     );
     if (emoji == null || !mounted) return;
     final TextEditingValue value = _messageController.value;
-    final int start =
-        value.selection.start < 0 ? value.text.length : value.selection.start;
+    final int start = value.selection.start < 0
+        ? value.text.length
+        : value.selection.start;
     final int end = value.selection.end < 0 ? start : value.selection.end;
     _messageController.value = value.copyWith(
       text: value.text.replaceRange(start, end, emoji),

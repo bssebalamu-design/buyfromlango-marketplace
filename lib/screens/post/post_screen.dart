@@ -11,6 +11,8 @@ import '../../models/product_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/market_provider.dart';
 import '../../utils/constants.dart';
+import '../../utils/friendly_error.dart';
+import '../../utils/listing_options.dart';
 import '../../widgets/scroll_edge_buttons.dart';
 import '../auth/sign_in_screen.dart';
 
@@ -68,14 +70,7 @@ class _PostScreenState extends State<PostScreen> {
   bool _isLoadingSubcounties = false;
   bool _isLoadingWards = false;
 
-  static const List<String> _categories = <String>[
-    'Crops',
-    'Livestock',
-    'Services',
-    'Tools',
-    'Jobs',
-    'Other',
-  ];
+  static const List<String> _categories = ListingOptions.categories;
 
   static const List<String> _units = <String>[
     'KG',
@@ -85,6 +80,22 @@ class _PostScreenState extends State<PostScreen> {
     'Acre',
     'Service',
   ];
+
+  List<String> _unitsForCategory(String category) {
+    return switch (category) {
+      'Jobs' => const <String>['Day', 'Hour'],
+      'Services' => const <String>['Service', 'Acre', 'Day', 'Hour'],
+      _ => _units,
+    };
+  }
+
+  String _defaultUnitForCategory(String category) {
+    return switch (category) {
+      'Jobs' => 'Day',
+      'Services' => 'Service',
+      _ => 'KG',
+    };
+  }
 
   @override
   void initState() {
@@ -112,7 +123,10 @@ class _PostScreenState extends State<PostScreen> {
     _selectedCategory = _categories.contains(product.category)
         ? product.category
         : 'Other';
-    _selectedUnit = _units.contains(product.unit) ? product.unit : 'KG';
+    final List<String> availableUnits = _unitsForCategory(_selectedCategory);
+    _selectedUnit = availableUnits.contains(product.unit)
+        ? product.unit
+        : _defaultUnitForCategory(_selectedCategory);
     _showPhoneNumber = product.showSellerNumber;
     _acceptGuidelines = true;
     _existingImageUrls.addAll(product.galleryImageUrls);
@@ -453,9 +467,8 @@ class _PostScreenState extends State<PostScreen> {
         });
         await client.from('products').insert(listing);
       } else {
-        final Map<String, dynamic>? updated;
         if (editingProduct.farmerId.isNotEmpty) {
-          updated = await client
+          await client
               .from('products')
               .update(listing)
               .eq('id', editingProduct.id)
@@ -463,18 +476,13 @@ class _PostScreenState extends State<PostScreen> {
               .select('id')
               .maybeSingle();
         } else {
-          updated = await client
+          await client
               .from('products')
               .update(listing)
               .eq('id', editingProduct.id)
               .eq('farmer_phone', phone)
               .select('id')
               .maybeSingle();
-        }
-        if (updated == null) {
-          throw StateError(
-            'This listing could not be updated. It may have been removed or is no longer yours.',
-          );
         }
       }
 
@@ -517,9 +525,16 @@ class _PostScreenState extends State<PostScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Failed to publish listing: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            friendlyErrorMessage(
+              e,
+              fallback: 'We could not publish your listing. Please try again.',
+            ),
+          ),
+        ),
+      );
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
@@ -601,12 +616,14 @@ class _PostScreenState extends State<PostScreen> {
                         const SizedBox(height: 16),
                         _buildTextField(
                           controller: _nameController,
-                          label: 'Product name',
-                          hint: 'e.g. Fresh Maize',
+                          label: 'Listing title',
+                          hint: _selectedCategory == 'Jobs'
+                              ? 'e.g. Farm worker'
+                              : 'e.g. Fresh Maize',
                           icon: Icons.inventory_2_outlined,
                           validator: (value) {
                             if (value == null || value.trim().isEmpty) {
-                              return 'Enter a product name';
+                              return 'Enter a listing title';
                             }
                             return null;
                           },
@@ -615,7 +632,7 @@ class _PostScreenState extends State<PostScreen> {
                         _buildTextField(
                           controller: _descriptionController,
                           label: 'Description (optional)',
-                          hint: 'Describe your product or service',
+                          hint: 'Describe what you are offering',
                           icon: Icons.notes_outlined,
                           maxLines: 3,
                         ),
@@ -627,27 +644,41 @@ class _PostScreenState extends State<PostScreen> {
                           icon: Icons.category_outlined,
                           onChanged: (value) {
                             if (value == null) return;
-                            setState(() => _selectedCategory = value);
+                            setState(() {
+                              _selectedCategory = value;
+                              final List<String> availableUnits =
+                                  _unitsForCategory(value);
+                              if (!availableUnits.contains(_selectedUnit)) {
+                                _selectedUnit = _defaultUnitForCategory(value);
+                              }
+                            });
                           },
                         ),
                         const SizedBox(height: 12),
-                        _buildDropdown<String>(
-                          label: 'Price type',
-                          value: _selectedPriceSource,
-                          items: ProductModel.priceSources,
-                          icon: Icons.price_change_outlined,
-                          onChanged: (value) {
-                            if (value == null) return;
-                            setState(() => _selectedPriceSource = value);
-                          },
-                        ),
-                        const SizedBox(height: 12),
+                        if (_selectedCategory != 'Jobs' &&
+                            _selectedCategory != 'Services') ...[
+                          _buildDropdown<String>(
+                            label: 'Price type',
+                            value: _selectedPriceSource,
+                            items: ProductModel.priceSources,
+                            icon: Icons.price_change_outlined,
+                            onChanged: (value) {
+                              if (value == null) return;
+                              setState(() => _selectedPriceSource = value);
+                            },
+                          ),
+                          const SizedBox(height: 12),
+                        ],
                         Row(
                           children: [
                             Expanded(
                               child: _buildTextField(
                                 controller: _priceController,
-                                label: 'Price (UGX)',
+                                label: _selectedCategory == 'Jobs'
+                                    ? 'Pay (UGX)'
+                                    : _selectedCategory == 'Services'
+                                    ? 'Service price (UGX)'
+                                    : 'Price (UGX)',
                                 hint: 'e.g. 1500',
                                 icon: Icons.payments_outlined,
                                 keyboardType:
@@ -669,8 +700,12 @@ class _PostScreenState extends State<PostScreen> {
                             Expanded(
                               child: _buildTextField(
                                 controller: _quantityController,
-                                label: 'Quantity',
-                                hint: 'e.g. 20',
+                                label: _selectedCategory == 'Jobs'
+                                    ? 'Openings'
+                                    : 'Quantity',
+                                hint: _selectedCategory == 'Jobs'
+                                    ? 'e.g. 1'
+                                    : 'e.g. 20',
                                 icon: Icons.scale_outlined,
                                 keyboardType:
                                     const TextInputType.numberWithOptions(
@@ -693,7 +728,7 @@ class _PostScreenState extends State<PostScreen> {
                         _buildDropdown<String>(
                           label: 'Unit',
                           value: _selectedUnit,
-                          items: _units,
+                          items: _unitsForCategory(_selectedCategory),
                           icon: Icons.straighten_outlined,
                           onChanged: (value) {
                             if (value == null) return;

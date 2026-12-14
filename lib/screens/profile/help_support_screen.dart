@@ -97,13 +97,16 @@ class HelpSupportScreen extends StatelessWidget {
                             icon: const Icon(Icons.email_outlined),
                             label: Text(settings.supportEmail!),
                           ),
-                        if (settings.appWebsiteUrl != null)
-                          OutlinedButton.icon(
-                            onPressed: () =>
-                                _launch(Uri.parse(settings.appWebsiteUrl!)),
-                            icon: const Icon(Icons.language_outlined),
-                            label: const Text('Visit app website'),
+                        OutlinedButton.icon(
+                          onPressed: () => _launch(
+                            Uri.parse(
+                              settings.appWebsiteUrl ??
+                                  'https://www.buyfromlango.fasbecuganda.org',
+                            ),
                           ),
+                          icon: const Icon(Icons.language_outlined),
+                          label: const Text('Visit app website'),
+                        ),
                         OutlinedButton.icon(
                           onPressed: () => Navigator.of(context).push(
                             MaterialPageRoute(

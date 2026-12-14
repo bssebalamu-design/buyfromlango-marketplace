@@ -9,6 +9,7 @@ import 'providers/auth_provider.dart';
 import 'providers/connectivity_provider.dart';
 import 'providers/market_provider.dart';
 import 'providers/navigation_provider.dart';
+import 'screens/auth/google_profile_setup_screen.dart';
 import 'screens/splash/splash_screen.dart';
 import 'utils/constants.dart';
 import 'widgets/app_chrome.dart';
@@ -53,7 +54,12 @@ class MyApp extends StatelessWidget {
         theme: AppTheme.light(),
         darkTheme: AppTheme.dark(),
         themeMode: ThemeMode.light,
-        home: const SplashScreen(),
+        home: Consumer<AuthProvider>(
+          builder: (BuildContext context, AuthProvider auth, Widget? child) =>
+              auth.needsPhoneSetup
+              ? const GoogleProfileSetupScreen()
+              : const SplashScreen(),
+        ),
         builder: (context, child) => _AppBackground(
           child: Listener(
             behavior: HitTestBehavior.translucent,

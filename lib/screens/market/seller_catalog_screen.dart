@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../models/product_model.dart';
 import '../../utils/constants.dart';
+import '../../utils/friendly_error.dart';
 import '../../widgets/glass_container.dart';
 import '../../widgets/product_card.dart';
 import '../../widgets/scroll_edge_buttons.dart';
@@ -106,7 +107,10 @@ class _SellerCatalogScreenState extends State<SellerCatalogScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.toString();
+        _error = friendlyErrorMessage(
+          error,
+          fallback: 'Seller listings could not be loaded. Please try again.',
+        );
         _loading = false;
       });
     }
@@ -131,7 +135,13 @@ class _SellerCatalogScreenState extends State<SellerCatalogScreen> {
       });
     } catch (error) {
       if (!mounted) return;
-      setState(() => _loadMoreError = error.toString());
+      setState(
+        () => _loadMoreError = friendlyErrorMessage(
+          error,
+          fallback:
+              'More seller listings could not be loaded. Please try again.',
+        ),
+      );
     } finally {
       if (mounted) setState(() => _loadingMore = false);
     }

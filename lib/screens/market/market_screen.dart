@@ -14,7 +14,9 @@ import '../../widgets/product_card.dart';
 import '../../widgets/product_image.dart';
 import '../../widgets/scroll_edge_buttons.dart';
 import '../../widgets/sms_fallback_button.dart';
+import '../../utils/friendly_error.dart';
 import 'product_details_screen.dart';
+import '../profile/saved_items_screen.dart';
 
 class MarketScreen extends StatefulWidget {
   const MarketScreen({super.key});
@@ -89,6 +91,22 @@ class _MarketScreenState extends State<MarketScreen> {
                                 color: AppColors.secondaryText,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Saved listings',
+                              onPressed: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => const SavedItemsScreen(),
+                                  ),
+                                );
+                              },
+                              icon: Icon(
+                                marketProvider.savedIds.isEmpty
+                                    ? Icons.bookmark_border
+                                    : Icons.bookmark,
+                                color: AppColors.primaryGreen,
                               ),
                             ),
                             // ── REFRESH BUTTON (FIXED ASYNC) ──
@@ -326,6 +344,15 @@ class _MarketScreenState extends State<MarketScreen> {
                                           ),
                                       ],
                                     ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      'Browse categories',
+                                      style: GoogleFonts.inter(
+                                        color: AppColors.textPrimary,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
                                     const SizedBox(height: 4),
                                     Row(
                                       children: [
@@ -506,6 +533,8 @@ class _MarketScreenState extends State<MarketScreen> {
                         textAlign: TextAlign.center,
                       ),
                     ),
+                  if (marketProvider.recentlyViewedProducts.isNotEmpty)
+                    _buildRecentlyViewedStrip(marketProvider),
                   Expanded(
                     child: marketProvider.isLoading
                         ? const Center(
@@ -637,7 +666,15 @@ class _MarketScreenState extends State<MarketScreen> {
       // State.mounted guards State.context (used by ScaffoldMessenger.of)
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not create screenshot: $error')),
+        SnackBar(
+          content: Text(
+            friendlyErrorMessage(
+              error,
+              fallback:
+                  'The screenshot could not be created. Please try again.',
+            ),
+          ),
+        ),
       );
     }
   }
@@ -706,6 +743,116 @@ class _MarketScreenState extends State<MarketScreen> {
             mode: _MarketViewMode.list,
             icon: Icons.view_list_outlined,
             tooltip: 'List view',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRecentlyViewedStrip(MarketProvider marketProvider) {
+    final List<ProductModel> recent = marketProvider.recentlyViewedProducts;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            'Recently viewed',
+            style: GoogleFonts.poppins(
+              color: AppColors.textPrimary,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 5),
+          SizedBox(
+            height: 82,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: recent.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
+              itemBuilder: (context, index) {
+                final ProductModel product = recent[index];
+                return InkWell(
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => ProductDetailsScreen(product: product),
+                      ),
+                    );
+                  },
+                  borderRadius: BorderRadius.circular(12),
+                  child: GlassContainer(
+                    borderRadius: 12,
+                    padding: EdgeInsets.zero,
+                    child: SizedBox(
+                      width: 220,
+                      child: Row(
+                        children: <Widget>[
+                          ClipRRect(
+                            borderRadius: const BorderRadius.horizontal(
+                              left: Radius.circular(12),
+                            ),
+                            child: SizedBox(
+                              width: 82,
+                              height: 82,
+                              child: ProductImage(
+                                product: product,
+                                width: 82,
+                                height: 82,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: <Widget>[
+                                  Text(
+                                    product.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.poppins(
+                                      color: AppColors.textPrimary,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    '${product.pricePerKg.toStringAsFixed(0)} UGX',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.inter(
+                                      color: AppColors.primaryGreen,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    product.displayLocation,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.inter(
+                                      color: AppColors.secondaryText,
+                                      fontSize: 10,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
           ),
         ],
       ),

@@ -3,4 +3,5 @@ values (
   'app_website_url',
   'https://www.buyfromlango.fasbecuganda.org'
 )
-on conflict (key) do nothing;
+on conflict (key) do update
+set value = excluded.value;

@@ -16,7 +16,7 @@ provides the app's backend services.
 - View product comments and ratings.
 - Read in-app help, Android and SMS guides, privacy information, and contact
   details.
-- Register using the SMS service and sign in with a phone number and PIN.
+- Register using the SMS service or Google, then sign in with a verified phone number and four-digit PIN.
 
 The app's primary navigation is Marketplace, Post, Chats, and Profile.
 
@@ -81,13 +81,17 @@ not also been applied.
 
 ## Authentication and security
 
-The app uses Supabase phone authentication and a PIN login Edge Function flow.
+The app uses Supabase phone authentication, Google OAuth, and a PIN login Edge Function flow.
 For normal app access:
 
+- Use the Sign In screen as the common entry point: continue with Google for existing Google users or first-time Google setup, or use phone and PIN for existing marketplace accounts. First-time Google setup collects a unique international phone number and a PIN.
+- SMS registration remains available from the Sign In screen. After registering through the SMS gateway, return and sign in with the phone number and PIN.
+- PIN recovery sends a one-time code to the account email; SMS is not used for PIN reset. Accounts without a verified email need support-assisted recovery.
 - Use the Supabase publishable key in the Flutter client.
 - Never expose a Supabase service-role key from the client.
 - Keep service-role credentials on the trusted SMS gateway or server.
 - Use normalized international phone numbers consistently.
+- Store and verify PINs as server-side PBKDF2 hashes.
 - Do not log OTP messages or SMS queue contents.
 - Treat public `app_settings` as public configuration, never as secret storage.
 

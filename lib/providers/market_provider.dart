@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/product_model.dart';
+import '../utils/friendly_error.dart';
 
 enum MarketSortOption { newest, oldest, priceLowHigh, priceHighLow, nameAz }
 
@@ -215,12 +216,7 @@ class MarketProvider extends ChangeNotifier {
     }
 
     if (_showBudgetDealsOnly) {
-      final double threshold = budgetDealThreshold;
-      if (threshold > 0) {
-        filtered = filtered.where(
-          (ProductModel product) => product.pricePerKg <= threshold,
-        );
-      }
+      filtered = filtered.where(isBudgetDeal);
     }
 
     final List<ProductModel> result = filtered.toList();
@@ -297,20 +293,6 @@ class MarketProvider extends ChangeNotifier {
       _showWithPhotosOnly ||
       _showBudgetDealsOnly;
 
-  double get budgetDealThreshold {
-    if (_allProducts.isEmpty) return 0;
-    final List<double> prices =
-        _allProducts
-            .where(_isVisible)
-            .map((ProductModel p) => p.pricePerKg)
-            .where((double p) => p > 0)
-            .toList()
-          ..sort();
-    if (prices.isEmpty) return 0;
-    final int idx = (prices.length * 0.35).floor().clamp(0, prices.length - 1);
-    return prices[idx];
-  }
-
   bool isSaved(String productId) => _savedIds.contains(productId);
 
   bool isNewToday(ProductModel product) {
@@ -322,7 +304,27 @@ class MarketProvider extends ChangeNotifier {
   }
 
   bool isBudgetDeal(ProductModel product) {
-    final double threshold = budgetDealThreshold;
+    final String category = product.category.trim().toLowerCase();
+    if (<String>{'jobs', 'services'}.contains(category)) return false;
+    final String unit = product.unit.trim().toLowerCase();
+    final List<double> prices =
+        _allProducts
+            .where(
+              (ProductModel candidate) =>
+                  _isVisible(candidate) &&
+                  candidate.category.trim().toLowerCase() == category &&
+                  candidate.unit.trim().toLowerCase() == unit &&
+                  candidate.pricePerKg > 0,
+            )
+            .map((ProductModel candidate) => candidate.pricePerKg)
+            .toList()
+          ..sort();
+    if (prices.isEmpty) return false;
+    final int index = (prices.length * 0.35).floor().clamp(
+      0,
+      prices.length - 1,
+    );
+    final double threshold = prices[index];
     return threshold > 0 &&
         product.pricePerKg > 0 &&
         product.pricePerKg <= threshold;
@@ -689,7 +691,10 @@ class MarketProvider extends ChangeNotifier {
       _hasMoreProducts = _allProducts.length == _productPageSize;
       await fetchPriceHistory();
     } catch (e) {
-      _errorMessage = e.toString();
+      _errorMessage = friendlyErrorMessage(
+        e,
+        fallback: 'We could not load the marketplace. Please try again.',
+      );
       debugPrint('Error fetching products: $e');
     } finally {
       _isLoading = false;
@@ -720,7 +725,10 @@ class MarketProvider extends ChangeNotifier {
       _allProducts = <ProductModel>[..._allProducts, ...nextPage];
       _hasMoreProducts = nextPage.length == _productPageSize;
     } catch (error) {
-      _loadMoreError = error.toString();
+      _loadMoreError = friendlyErrorMessage(
+        error,
+        fallback: 'We could not load more listings. Please try again.',
+      );
       debugPrint('Error loading more products: $error');
     } finally {
       _isLoadingMore = false;

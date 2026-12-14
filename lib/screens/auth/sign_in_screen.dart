@@ -4,9 +4,12 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
+import '../../utils/friendly_error.dart';
 import '../../utils/constants.dart';
 import '../../widgets/glass_container.dart';
 import '../../widgets/scroll_edge_buttons.dart';
+import 'google_profile_setup_screen.dart';
+import 'pin_reset_screen.dart';
 import 'sign_up_screen.dart';
 
 class SignInScreen extends StatefulWidget {
@@ -21,12 +24,71 @@ class _SignInScreenState extends State<SignInScreen> {
   final TextEditingController _phoneController = TextEditingController();
   final TextEditingController _pinController = TextEditingController();
   bool _obscurePin = true;
+  AuthProvider? _auth;
+  bool _openingSetup = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final AuthProvider auth = context.read<AuthProvider>();
+    if (identical(_auth, auth)) return;
+    _auth?.removeListener(_handleAuthChange);
+    _auth = auth..addListener(_handleAuthChange);
+    _handleAuthChange();
+  }
 
   @override
   void dispose() {
+    _auth?.removeListener(_handleAuthChange);
     _phoneController.dispose();
     _pinController.dispose();
     super.dispose();
+  }
+
+  void _handleAuthChange() {
+    final AuthProvider? auth = _auth;
+    if (!mounted || auth == null || _openingSetup) return;
+    if (auth.needsPhoneSetup) {
+      _openingSetup = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (_) => const GoogleProfileSetupScreen(),
+          ),
+        );
+      });
+    } else if (auth.isSignedIn && auth.consumeGoogleSignInCompleted()) {
+      Navigator.of(context).pop(true);
+    }
+  }
+
+  Future<void> _signInWithGoogle() async {
+    final AuthProvider auth = context.read<AuthProvider>();
+    final bool started = await auth.signInWithGoogle();
+    if (!mounted || started) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(auth.errorMessage ?? 'Google sign-in failed.')),
+    );
+  }
+
+  Future<void> _openPinReset() async {
+    final bool? reset = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(builder: (_) => const PinResetScreen()),
+    );
+    if (!mounted || reset != true) return;
+    _pinController.clear();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('PIN reset. You can now sign in.')),
+    );
+  }
+
+  Future<void> _openSignUp() async {
+    final String? action = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(builder: (_) => const SignUpScreen()),
+    );
+    if (!mounted || action != 'google') return;
+    await _signInWithGoogle();
   }
 
   Future<void> _submit() async {
@@ -54,7 +116,15 @@ class _SignInScreenState extends State<SignInScreen> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(auth.errorMessage ?? 'Sign in failed: $error')),
+        SnackBar(
+          content: Text(
+            auth.errorMessage ??
+                friendlyErrorMessage(
+                  error,
+                  fallback: 'We could not sign you in. Please try again.',
+                ),
+          ),
+        ),
       );
     }
   }
@@ -108,7 +178,7 @@ class _SignInScreenState extends State<SignInScreen> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            'Welcome back. Sign in with your international phone number and PIN.',
+                            'Use your phone and PIN, or continue with Google. New Google accounts set up their phone and PIN once.',
                             style: GoogleFonts.inter(
                               color: AppColors.secondaryText,
                               fontSize: 14,
@@ -155,22 +225,22 @@ class _SignInScreenState extends State<SignInScreen> {
                                 auth.isLoading ? null : _submit(),
                             inputFormatters: [
                               FilteringTextInputFormatter.digitsOnly,
-                              LengthLimitingTextInputFormatter(6),
+                              LengthLimitingTextInputFormatter(4),
                             ],
                             style: const TextStyle(
                               color: AppColors.primaryText,
                             ),
                             validator: (value) {
                               final String pin = (value ?? '').trim();
-                              if (pin.length < 4) {
-                                return 'Enter your PIN (4-6 digits)';
+                              if (!RegExp(r'^\d{4}$').hasMatch(pin)) {
+                                return 'Enter your 4-digit PIN.';
                               }
                               return null;
                             },
                             decoration:
                                 _inputDecoration(
                                   label: 'PIN',
-                                  hint: '4-6 digit PIN',
+                                  hint: '4-digit PIN',
                                   icon: Icons.lock_outline,
                                 ).copyWith(
                                   suffixIcon: IconButton(
@@ -211,20 +281,30 @@ class _SignInScreenState extends State<SignInScreen> {
                                     ),
                             ),
                           ),
-                          const SizedBox(height: 12),
-                          Center(
+                          Align(
+                            alignment: Alignment.centerRight,
                             child: TextButton(
+                              onPressed: auth.isLoading ? null : _openPinReset,
+                              child: const Text('Forgot PIN?'),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
                               onPressed: auth.isLoading
                                   ? null
-                                  : () {
-                                      Navigator.of(context).push(
-                                        MaterialPageRoute(
-                                          builder: (_) => const SignUpScreen(),
-                                        ),
-                                      );
-                                    },
+                                  : _signInWithGoogle,
+                              icon: const Icon(Icons.account_circle_outlined),
+                              label: const Text('Continue with Google'),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Center(
+                            child: TextButton(
+                              onPressed: auth.isLoading ? null : _openSignUp,
                               child: Text(
-                                'Don\'t have an account? Sign Up',
+                                'Need an account? Register by SMS',
                                 style: GoogleFonts.inter(
                                   color: AppColors.primaryGreen,
                                   fontWeight: FontWeight.w600,

@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:screenshot/screenshot.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:timeago/timeago.dart' as timeago;
 import 'package:url_launcher/url_launcher.dart';
 
@@ -16,12 +17,15 @@ import '../../models/product_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/app_settings_provider.dart';
 import '../../providers/market_provider.dart';
+import '../../services/marketplace_request_repository.dart';
 import '../../services/remote_chat_repository.dart';
 import '../../utils/constants.dart';
+import '../../utils/friendly_error.dart';
 import '../../widgets/glass_container.dart';
 import '../../widgets/product_card.dart';
 import '../../widgets/scroll_edge_buttons.dart';
 import '../../widgets/sms_fallback_button.dart';
+import '../auth/sign_in_screen.dart';
 import '../chats/chat_detail_screen.dart';
 import '../post/post_screen.dart';
 
@@ -66,12 +70,15 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     final AppSettingsProvider settings = context.watch<AppSettingsProvider>();
     final ProductModel product = widget.product;
     final String quantityText = '${product.quantity} ${product.unit}'.trim();
+    final String categoryType = product.category.trim().toLowerCase();
     final String sellerDisplay = product.sellerName.trim().isNotEmpty
         ? product.sellerName.trim()
         : (product.farmerPhone.trim().isNotEmpty
               ? 'Community seller'
               : 'Local seller');
-    final double? avg = market.categoryAveragePrice(product.category);
+    final double? avg = <String>{'jobs', 'services'}.contains(categoryType)
+        ? null
+        : market.categoryAveragePrice(product.category);
     final List<ProductModel> similar = market.similarProductsFor(
       product,
       limit: 6,
@@ -143,6 +150,16 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                                     child: const Icon(
                                       Icons.edit_outlined,
                                       color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  GlassContainer(
+                                    borderRadius: 14,
+                                    padding: const EdgeInsets.all(8),
+                                    onTap: () => _deleteListing(context),
+                                    child: const Icon(
+                                      Icons.delete_outline,
+                                      color: AppColors.errorRed,
                                     ),
                                   ),
                                   const SizedBox(width: 8),
@@ -233,8 +250,12 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                               ),
                               const SizedBox(height: 6),
                               Text(
-                                '${product.priceSource} Price: '
-                                '${product.pricePerKg.toStringAsFixed(0)} UGX',
+                                '${categoryType == 'jobs'
+                                    ? 'Pay'
+                                    : categoryType == 'services'
+                                    ? 'Service price'
+                                    : '${product.priceSource} Price'}: '
+                                '${product.pricePerKg.toStringAsFixed(0)} UGX per ${product.unit}',
                                 style: GoogleFonts.poppins(
                                   fontSize: 28,
                                   fontWeight: FontWeight.w700,
@@ -277,6 +298,46 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                         ),
                       ),
                     ),
+                    if (!isOwner &&
+                        product.status.trim().toLowerCase() == 'available')
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                          child: GlassContainer(
+                            borderRadius: 20,
+                            padding: const EdgeInsets.all(12),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    onPressed: () => _makeOffer(context),
+                                    icon: const Icon(
+                                      Icons.local_offer_outlined,
+                                    ),
+                                    label: const Text('Make offer'),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: FilledButton.icon(
+                                    onPressed: () => _placeOrder(context),
+                                    icon: Icon(
+                                      product.category.toLowerCase() == 'jobs'
+                                          ? Icons.work_outline
+                                          : Icons.shopping_bag_outlined,
+                                    ),
+                                    label: Text(
+                                      product.category.toLowerCase() == 'jobs'
+                                          ? 'Apply'
+                                          : 'Place order',
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
                     SliverToBoxAdapter(
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(16, 16, 16, 160),
@@ -725,9 +786,16 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Photo screenshot failed: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            friendlyErrorMessage(
+              e,
+              fallback: 'The photo could not be captured. Please try again.',
+            ),
+          ),
+        ),
+      );
     }
   }
 
@@ -765,9 +833,16 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Video screenshot failed: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            friendlyErrorMessage(
+              e,
+              fallback: 'The video could not be captured. Please try again.',
+            ),
+          ),
+        ),
+      );
     } finally {
       if (mounted) setState(() => _isRecordingVideo = false);
     }
@@ -1072,6 +1147,245 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     );
   }
 
+  bool _requireSignIn(BuildContext context) {
+    if (context.read<AuthProvider>().isSignedIn) return true;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text('Sign in to make an offer or place an order.'),
+        action: SnackBarAction(
+          label: 'Sign In',
+          onPressed: () => Navigator.of(
+            context,
+          ).push(MaterialPageRoute<bool>(builder: (_) => const SignInScreen())),
+        ),
+      ),
+    );
+    return false;
+  }
+
+  Future<void> _makeOffer(BuildContext context) async {
+    if (!_requireSignIn(context)) return;
+    final bool isJob = product.category.trim().toLowerCase() == 'jobs';
+    final GlobalKey<FormState> formKey = GlobalKey<FormState>();
+    final TextEditingController amountController = TextEditingController(
+      text: product.pricePerKg > 0 ? product.pricePerKg.toStringAsFixed(0) : '',
+    );
+    final TextEditingController messageController = TextEditingController();
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) => AlertDialog(
+        title: const Text('Make an offer'),
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: amountController,
+                autofocus: true,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(
+                  labelText: isJob
+                      ? 'Proposed pay (UGX per ${product.unit})'
+                      : 'Offer price (UGX per ${product.unit.trim().isEmpty ? 'unit' : product.unit})',
+                ),
+                validator: (String? value) {
+                  final double? amount = double.tryParse(value?.trim() ?? '');
+                  return amount != null && amount > 0
+                      ? null
+                      : 'Enter an offer greater than zero.';
+                },
+              ),
+              const SizedBox(height: 8),
+              TextFormField(
+                controller: messageController,
+                maxLength: 1000,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Message to seller (optional)',
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState?.validate() ?? false) {
+                Navigator.of(dialogContext).pop(true);
+              }
+            },
+            child: const Text('Send offer'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) {
+      amountController.dispose();
+      messageController.dispose();
+      return;
+    }
+
+    try {
+      await MarketplaceRequestRepository().createOffer(
+        listingId: product.id,
+        amount: double.parse(amountController.text.trim()),
+        message: messageController.text.trim(),
+      );
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Offer sent. Waiting for the seller.')),
+        );
+      }
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              friendlyErrorMessage(
+                error,
+                fallback: 'The offer could not be sent. Please try again.',
+              ),
+            ),
+          ),
+        );
+      }
+    } finally {
+      amountController.dispose();
+      messageController.dispose();
+    }
+  }
+
+  Future<void> _placeOrder(BuildContext context) async {
+    if (!_requireSignIn(context)) return;
+    final bool isJob = product.category.trim().toLowerCase() == 'jobs';
+    final GlobalKey<FormState> formKey = GlobalKey<FormState>();
+    final TextEditingController quantityController = TextEditingController(
+      text: '1',
+    );
+    final TextEditingController messageController = TextEditingController();
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) => AlertDialog(
+        title: Text(isJob ? 'Apply for this job' : 'Place an order'),
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (isJob)
+                Text(
+                  'Your application will be sent to the job poster. '
+                  'Discuss pay and details with them before agreeing.',
+                )
+              else ...[
+                Text(
+                  'Listed price: ${product.pricePerKg.toStringAsFixed(0)} UGX '
+                  'per ${product.unit}. Payment is arranged with the seller.',
+                ),
+                const SizedBox(height: 8),
+                TextFormField(
+                  controller: quantityController,
+                  autofocus: true,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: 'Quantity (${product.unit})',
+                  ),
+                  validator: (String? value) {
+                    final double? quantity = double.tryParse(
+                      value?.trim() ?? '',
+                    );
+                    return quantity != null && quantity > 0
+                        ? null
+                        : 'Enter a quantity greater than zero.';
+                  },
+                ),
+              ],
+              const SizedBox(height: 8),
+              TextFormField(
+                controller: messageController,
+                maxLength: 1000,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  labelText: isJob
+                      ? 'Application message'
+                      : 'Message to seller (optional)',
+                ),
+                validator: isJob && (messageController.text.trim().isEmpty)
+                    ? (String? value) => value == null || value.trim().isEmpty
+                          ? 'Add a short application message.'
+                          : null
+                    : null,
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState?.validate() ?? false) {
+                Navigator.of(dialogContext).pop(true);
+              }
+            },
+            child: Text(isJob ? 'Send application' : 'Send order request'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) {
+      quantityController.dispose();
+      messageController.dispose();
+      return;
+    }
+
+    try {
+      await MarketplaceRequestRepository().createOrder(
+        listingId: product.id,
+        quantity: isJob ? 1 : double.parse(quantityController.text.trim()),
+        message: messageController.text.trim(),
+      );
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              isJob
+                  ? 'Application sent. Waiting for the poster.'
+                  : 'Order request sent. Waiting for the seller.',
+            ),
+          ),
+        );
+      }
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              friendlyErrorMessage(
+                error,
+                fallback: 'The request could not be sent. Please try again.',
+              ),
+            ),
+          ),
+        );
+      }
+    } finally {
+      quantityController.dispose();
+      messageController.dispose();
+    }
+  }
+
   Future<void> _callSeller(BuildContext context) async {
     final String phone = product.farmerPhone.trim();
     if (phone.isEmpty) {
@@ -1124,7 +1438,62 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     } catch (error) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not open Google Maps: $error')),
+        SnackBar(
+          content: Text(
+            friendlyErrorMessage(
+              error,
+              fallback: 'Google Maps could not be opened. Please try again.',
+            ),
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _deleteListing(BuildContext context) async {
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete this listing?'),
+        content: const Text(
+          'It will be removed from the marketplace. This action cannot be undone.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.errorRed),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    try {
+      await Supabase.instance.client.rpc(
+        'delete_my_listing',
+        params: <String, dynamic>{'p_listing_id': product.id},
+      );
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Listing deleted.')));
+      Navigator.of(context).pop();
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            friendlyErrorMessage(
+              error,
+              fallback: 'The listing could not be deleted. Please try again.',
+            ),
+          ),
+        ),
       );
     }
   }
@@ -1155,9 +1524,16 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
       );
     } catch (error) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Could not open chat: $error')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            friendlyErrorMessage(
+              error,
+              fallback: 'The chat could not be opened. Please try again.',
+            ),
+          ),
+        ),
+      );
     }
   }
 }
